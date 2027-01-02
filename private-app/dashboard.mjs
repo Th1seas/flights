@@ -3,7 +3,7 @@ export const HTML=`<!doctype html>
 <style>
 :root{color-scheme:light dark;--accent:#126d62;--line:#8097a040;--surface:#8899a012;--page:#f5f8fa;--card:#fff;--ink:#172e3b;color:var(--ink)}@media(prefers-color-scheme:dark){:root{--page:#101c26;--card:#192934;--ink:#e7f2f5;--accent:#147b69}}*{box-sizing:border-box}body{font:16px system-ui;margin:auto;max-width:1280px;padding:26px 16px 48px;line-height:1.45;background:var(--page)}h1{font-size:30px;margin:0}h2{font-size:20px;margin:24px 0 8px}p{margin:8px 0}small,.muted{opacity:.77}.top{display:flex;align-items:center;justify-content:space-between;gap:12px}.summary,article,.card{border:1px solid var(--line);border-radius:16px;padding:18px;margin:12px 0;background:var(--card);box-shadow:0 2px 6px #00000008}.summary{background:#147b6915}button,input,select{font:inherit;padding:10px;border:1px solid var(--line);border-radius:9px;min-width:0}button{cursor:pointer;background:var(--surface)}button.primary,button[aria-pressed=true]{color:white;background:var(--accent);border-color:var(--accent)}button:disabled{opacity:.6;cursor:default}.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.row>*{flex:1}label{display:block;font-size:14px;font-weight:600;margin:8px 0}label input,label select{display:block;width:100%;margin-top:5px}.price{font-size:26px;font-weight:750}.euro{font-size:18px;font-weight:600;opacity:.8}.pill{display:inline-block;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.03em;padding:4px 9px;border-radius:22px;border:1px solid}.low,.down{color:#0a8c68}.verify,.up{color:#c77700}.current{color:#64748b}article h3{margin:0 0 4px;font-size:17px}svg{width:100%;height:44px}.actions{display:flex;justify-content:space-between;gap:8px;margin-top:12px;flex-wrap:wrap}.actions button{font-size:14px}.notice{font-size:14px;margin:8px 0}.error{color:#b43e30;min-height:1.2em}.tabs{display:flex;gap:9px;margin:18px 0}.tabs button{flex:1;font-weight:700}.sort{display:flex;gap:6px;flex-wrap:wrap}.sort button{font-size:14px}.flight-details{font-size:14px}.flight-details strong{font-size:18px}.search-head{display:flex;gap:10px;justify-content:space-between;align-items:baseline}.watch-star{font-weight:700;white-space:nowrap}.inline{display:inline-flex;align-items:center;gap:7px}.inline input{width:auto;margin:0}.tag{background:var(--surface);border-radius:8px;padding:3px 7px;font-size:12px}[hidden]{display:none!important}.subtle{font-size:14px}.segment{padding-left:12px;border-left:2px solid var(--line);margin:7px 0}
 .usage{padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--card);margin-top:16px;font-size:13px}.usage progress{width:100%;height:6px;accent-color:var(--accent);display:block;margin:7px 0}.airline-link{font-size:14px;color:var(--accent);text-decoration:underline;text-underline-offset:3px}.date-row{display:flex;gap:6px;align-items:center}.date-row input{min-width:0;flex:1}.date-row button{flex:none;padding:9px}.date-wrap{position:relative}.calendar{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:9px;position:absolute;z-index:5;top:100%;left:0;min-width:245px;box-shadow:0 5px 25px #0002}.cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;text-align:center}.cal-grid button{font-size:12px;padding:7px 3px;border:0}.cal-grid small{font-size:11px;padding:5px 0}.cal-title{display:flex;align-items:center;justify-content:space-between;font-size:13px;margin:0 0 6px}.bag-panel{border-top:1px solid var(--line);margin-top:10px;padding-top:8px}.bag-panel summary{cursor:pointer;font-size:14px;font-weight:650}.bag-panel select,.bag-panel input{padding:8px;margin:3px 0;width:100%;font-size:14px}.bag-panel label{font-size:12px}.route-label{font-size:12px;color:var(--ink);opacity:.75}.flex-options{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.flex-options button{font-size:13px}.search-head h2{margin-bottom:4px}.price{color:var(--ink);letter-spacing:-.02em;margin:10px 0 7px}.actions{align-items:center}.actions .watch-star{background:var(--accent);color:white}.actions .watch-star:disabled{background:var(--surface);color:var(--ink)}@media(max-width:520px){body{padding:16px 12px 36px}h1{font-size:26px}.card,article{padding:14px}.row{align-items:stretch}.row>label{flex:1 1 43%}.calendar{left:auto;right:0}.actions button{flex:1}.price{font-size:24px}.cal-grid button{padding:8px 4px}}
-.flight-columns{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;align-items:start}.leg-column{min-width:0}.leg-heading{font-size:21px;margin:12px 0 4px;color:var(--accent)}.search-head h2{font-size:17px;margin-top:8px}.search-head small{text-align:right}#watchlist{max-width:900px;margin:auto}@media(min-width:950px){.flight-columns.split{grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}}
+.avios-status{display:block;font-size:12px;margin:6px 0 2px;max-width:100%;line-height:1.55}.avios-economy,.avios-business,.avios-other,.avios-unknown{display:inline-block;border:1px solid var(--line);border-radius:8px;padding:2px 6px;margin:2px 3px 1px 0}.avios-economy{border-color:#0a8c68;color:#0a8c68}.avios-business{border-color:#478dce;color:#478dce}.avios-source{font-size:11px;opacity:.8}.flight-columns{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;align-items:start}.leg-column{min-width:0}.leg-heading{font-size:21px;margin:12px 0 4px;color:var(--accent)}.search-head h2{font-size:17px;margin-top:8px}.search-head small{text-align:right}#watchlist{max-width:900px;margin:auto}@media(min-width:950px){.flight-columns.split{grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}}
 </style>
 <body><header class="top"><div><h1>FlightWatch</h1><p class="muted">Find once. Track daily.</p></div><form method="post" action="/logout"><button type="submit">Sign out</button></form></header>
 <div id="usage" class="usage" aria-live="polite">Checking free search allowance…</div><nav class="tabs" aria-label="FlightWatch sections"><button id="findTab" aria-pressed="true">Find flights</button><button id="watchTab" aria-pressed="false">Watchlist</button></nav>
@@ -191,7 +191,49 @@ function booking(o){
  return {url:sites[code]||null,label:o.stops?"First airline website (connection)":"Airline website · enter route/date"};
 }
 const aviosPossible=o=>o.segments.length>0&&o.segments.every(s=>["BA","IB","AA","AY","QR","CX","JL","QF","MH","RJ","AT","AS","FJ","WY","EI","VY"].includes((s.number||o.number||"").slice(0,2)));
-function aviosFlag(o){return aviosPossible(o)?" <a class='tag airline-link' href='https://www.britishairways.com/content/the-british-airways-club/avios/spending-avios/reward-availability' target='_blank' rel='noopener noreferrer' title='Potential Avios reward flight; availability and exact points not checked'>Avios · check reward seats</a>":""}
+let aviosData=null,aviosLoading=null,aviosAttempt=0;
+const metro=a=>["LHR","LGW","LCY","LTN","STN","SEN"].includes(a)?"LON":a;
+function aviosLegs(o){
+ const legs=[];
+ for(const [i,s] of o.segments.entries()){
+  const number=s.number||(o.segments.length===1?o.number:"");
+  if(!/^BA[0-9]/i.test(number||""))continue;
+  const from=metro(s.from),to=metro(s.to),day=date(s.depart||(i===0?o.depart:""));
+  if(!/^[A-Z]{3}$/.test(from)||!/^[A-Z]{3}$/.test(to)||!/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(day))continue;
+  legs.push({from,to,day,number});
+ }
+ return legs;
+}
+function renderAvios(legs,data,now=Date.now()){
+ const fresh=!!data&&Number.isFinite(Date.parse(data.updated_at))&&now-Date.parse(data.updated_at)<=36*3600000&&now-Date.parse(data.updated_at)>=-300000;
+ const tags=[["Economy",1,"economy"],["Premium economy",2,"other"],["Business",4,"business"],["First",8,"other"]];
+ const rows=legs.map(l=>{
+  let value=null;
+  if(fresh){
+   const bits=data.routes[l.from+"-"+l.to],i=Math.round((Date.parse(l.day)-Date.parse(data.epoch))/86400000);
+   if(typeof bits==="string"&&i>=0&&i<data.days&&i<bits.length){const n=parseInt(bits[i],16);if(Number.isFinite(n))value=n;}
+  }
+  const badges=value===null?"<span class='avios-unknown'>Availability unknown</span>":value===0?"<span class='avios-unknown'>No seats reported</span>":tags.filter(t=>value&t[1]).map(t=>"<span class='avios-"+t[2]+"'>"+t[0]+" reported</span>").join("");
+  return "<div><strong>"+esc(l.from+" → "+l.to)+"</strong> · "+esc(displayDate(l.day))+" "+badges+"</div>";
+ }).join("");
+ const updated=fresh?"Snapshot "+esc(displayDate(data.updated_at))+" "+esc(data.updated_at.slice(11,16))+" UTC":data?"Snapshot outdated; check BA":aviosLoading?"Checking open data…":"Open data unavailable; check BA";
+ return rows+"<small class='avios-source'>Route/date only, not a confirmed seat on this flight. "+updated+" · <a class='airline-link' href='https://rewardflights-data.lucy.sh/' target='_blank' rel='noopener noreferrer'>RewardFlights (ODbL)</a></small>";
+}
+function refreshAviosBadges(){
+ for(const el of document.querySelectorAll?.("[data-avios-legs]")||[]){try{el.innerHTML=renderAvios(JSON.parse(el.dataset.aviosLegs),aviosData)}catch{}}
+}
+function ensureAvios(){
+ if(aviosLoading||Date.now()-aviosAttempt<10*60000)return;
+ aviosAttempt=Date.now();
+ aviosLoading=api("/api/avios").then(v=>{aviosData=v}).catch(()=>{}).finally(()=>{aviosLoading=null;refreshAviosBadges()});
+}
+function aviosFlag(o){
+ const legs=aviosLegs(o);if(!legs.length&&!aviosPossible(o))return "";
+ const link=" <a class='tag airline-link' href='https://www.britishairways.com/content/the-british-airways-club/avios/spending-avios/reward-availability' target='_blank' rel='noopener noreferrer'>Avios · check reward seats</a>";
+ if(!legs.length)return link;
+ ensureAvios();
+ return link+"<div class='avios-status' data-avios-legs='"+esc(JSON.stringify(legs))+"'>"+renderAvios(legs,aviosData)+"</div>";
+}
 function airlineActions(o){
  const link=booking(o),details=[o.airline||"",o.number,o.segments[0].from+" → "+o.segments.at(-1).to,displayDate(o.depart),String(o.depart||"").length>10?clock(o.depart):""].filter(Boolean).join(" · ");
  return (link.url?"<a class='airline-link' href='"+esc(link.url)+"' target='_blank' rel='noopener noreferrer'>"+esc(link.label)+"</a>":"<small>Direct airline link unavailable</small>")+"<button type='button' data-copy='"+esc(details)+"'>Copy flight details</button>";

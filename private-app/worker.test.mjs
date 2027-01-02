@@ -243,3 +243,30 @@ test("£10k provider placeholders remain trackable, never treated as a fare",asy
  const favorite=await req("/api/favourites","POST",{...r,number:"BY123",trip:"Test"});assert.equal(favorite.status,201);
  const tracked=(await (await req("/api/flights")).json()).flights[0];assert.equal(tracked.observations[0].price,null);assert.equal(tracked.observations[0].status,"review");
 });
+
+test("Avios endpoint is private, validates and caches open BA route snapshots without SerpApi",async()=>{
+ const {req}=setup(),old=globalThis.fetch;let calls=0;
+ globalThis.fetch=async input=>{
+   calls++;assert.equal(String(input),"https://raw.githubusercontent.com/intUnderflow/rewardflights.lucy.sh-data/main/availability.json");
+   return Response.json({schema:1,t:Math.floor(Date.now()/1000),epoch:"2030-07-01",days:3,routes:{"LON-LCA":{a:{BA:"540"}},"NCL-LON":{a:{BA:"500",EI:"000"}},"LON-PFO":{a:{BA:"abc"}},"BAD":{a:{BA:"000"}}}});
+ };
+ try{
+  assert.equal((await req("/api/avios","GET",undefined,false)).status,401);assert.equal(calls,0);
+  const a=await req("/api/avios");assert.equal(a.status,200);const data=await a.json();
+  assert.deepEqual(data.routes,{"LON-LCA":"540","NCL-LON":"500"});assert.equal(data.days,3);
+  assert.equal((await req("/api/avios")).status,200);assert.equal(calls,1);
+ }finally{globalThis.fetch=old}
+});
+test("Avios route/day badges use segment dates and distinguish unavailable data, no reports and stale snapshots",async()=>{
+ const vm=await import("node:vm");const {HTML}=await import("./dashboard.mjs");const el={},document={getElementById(id){return el[id]??={}}},context={document,fetch:()=>new Promise(()=>{})};
+ vm.runInNewContext(HTML.match(/<script>([\s\S]*?)<\/script>/)[1],context);
+ const legs=vm.runInNewContext('aviosLegs({number:"BA100+BA200",depart:"2030-07-01 09:00",segments:[{from:"NCL",to:"LHR",number:"BA100",depart:"2030-07-01 09:00"},{from:"LGW",to:"LCA",number:"BA200",depart:"2030-07-02 01:00"}]})',context);
+ assert.equal(legs.length,2);assert.equal(legs[0].to,"LON");assert.equal(legs[1].from,"LON");assert.equal(legs[1].day,"2030-07-02");
+ const render=vm.runInNewContext("renderAvios",context),now=Date.parse("2027-01-02T18:00:00Z");
+ const feed={epoch:"2030-07-01",days:3,updated_at:"2027-01-02T00:00:00Z",routes:{"NCL-LON":"500","LON-LCA":"040"}};
+ const html=render(legs,feed,now);assert.match(html,/Economy reported/);assert.match(html,/Business reported/);assert.match(html,/not a confirmed seat on this flight/);
+ assert.match(render([{...legs[1],day:"2030-07-03"}],feed,now),/No seats reported/);
+ assert.match(render([{...legs[1],day:"2030-07-04"}],feed,now),/Availability unknown/);
+ assert.match(render(legs,feed,now+48*3600000),/Snapshot outdated/);
+ assert.doesNotMatch(render(legs,feed,now+48*3600000),/Economy reported/);
+});

@@ -1,6 +1,32 @@
 import { HTML } from "./dashboard.mjs";
 import { configured, authenticated, verifyPassword, sessionCookie, expiredCookie, loginPage } from "./auth.mjs";
 import { route, search, cachedSearch, record, dailyNext, authorizedService, rankOptions, SearchError, publishRate, usage, calendarSearch } from "./search.mjs";
+// Open, independently collected route/day Avios data. No user travel details are sent to the source.
+const AVIOS_URL="https://raw.githubusercontent.com/intUnderflow/rewardflights.lucy.sh-data/main/availability.json";
+let awardCache=null,awardRequest=null;
+export async function rewardAvailability(){
+  if(awardCache&&Date.now()-awardCache.fetchedAt<60*60*1000)return awardCache.data;
+  if(awardRequest)return awardRequest;
+  awardRequest=(async()=>{
+    try{
+      const res=await fetch(AVIOS_URL,{headers:{Accept:"application/json"},signal:AbortSignal.timeout(6000)});
+      if(!res.ok)throw Error();
+      const raw=await res.text();if(raw.length>2000000)throw Error();
+      const v=JSON.parse(raw);
+      if(v.schema!==1||!/^\d{4}-\d{2}-\d{2}$/.test(v.epoch)||!Number.isFinite(Date.parse(v.epoch))||!Number.isInteger(v.days)||v.days<1||v.days>1000||!Number.isFinite(v.t)||v.t<=0||v.t*1000>Date.now()+300000||!v.routes||Array.isArray(v.routes)||typeof v.routes!=="object")throw Error();
+      const routes={};
+      for(const [key,r] of Object.entries(v.routes)){
+        const availability=r?.a?.BA;
+        if(/^[A-Z]{3}-[A-Z]{3}$/.test(key)&&typeof availability==="string"&&availability.length===v.days&&/^[0-9A-F]+$/.test(availability))routes[key]=availability;
+      }
+      if(!Object.keys(routes).length)throw Error();
+      const data={epoch:v.epoch,days:v.days,updated_at:new Date(v.t*1000).toISOString(),routes};
+      awardCache={data,fetchedAt:Date.now()};return data;
+    }catch{if(awardCache)return awardCache.data;throw new SearchError("Reward-seat data unavailable.",502);}
+    finally{awardRequest=null;}
+  })();
+  return awardRequest;
+}
 const MAX_ACTIVE_SEARCHES=6;
 const MAX_ACTIVE_FLIGHTS=30;
 const headers={"Cache-Control":"no-store","X-Content-Type-Options":"nosniff","Referrer-Policy":"same-origin","X-Frame-Options":"DENY",
@@ -88,6 +114,7 @@ export default {
       }
       if(method==="GET"&&url.pathname==="/")return response(HTML,200,"text/html; charset=utf-8");
       if(method==="GET"&&url.pathname==="/api/usage")return response(await usage(env));
+      if(method==="GET"&&url.pathname==="/api/avios")return response(await rewardAvailability());
       if(method==="POST"&&url.pathname==="/api/calendar"){const c=await calendarSearch(env,await body(request));return response({prices:c.prices,rate:c.rate,cached:c.cached});}
       if(method==="GET"&&url.pathname==="/api/flights")return response({flights:await list(env)});
       if(method==="POST"&&url.pathname==="/api/search"){
