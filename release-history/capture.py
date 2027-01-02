@@ -1,5 +1,5 @@
 """Render saved FlightWatch HTML in offline Firefox with synthetic data only."""
-import base64, json, os, pathlib, shutil, subprocess, tempfile, time, urllib.request
+import base64, json, os, pathlib, shutil, subprocess, tempfile, time, urllib.request, urllib.error
 ROOT=pathlib.Path(__file__).resolve().parent
 OUT=ROOT/"screenshots"
 OUT.mkdir(exist_ok=True)
@@ -44,8 +44,11 @@ BASE="http://127.0.0.1:4446"
 def cmd(method,path,body=None):
     raw=json.dumps(body).encode() if body is not None else None
     req=urllib.request.Request(BASE+path,data=raw,method=method,headers={"Content-Type":"application/json"})
-    with urllib.request.urlopen(req,timeout=40) as response:
-        return json.load(response)["value"]
+    try:
+        with urllib.request.urlopen(req,timeout=40) as response:
+            return json.load(response)["value"]
+    except urllib.error.HTTPError as e:
+        raise RuntimeError(e.read().decode()[:1000]) from None
 def wait(fn):
     stop=time.monotonic()+25
     while time.monotonic()<stop:
@@ -94,7 +97,7 @@ def main():
                         print("Legacy page state:",act("return document.body.innerText.slice(0,600)"),flush=True)
                         raise
                 else:
-                    act("const f=document.getElementById('searchForm'); f.elements.origin.value='LGW'; f.elements.destination.value="+json.dumps("CYPRUS" if i==3 else "LCA")+"; f.elements.departure.value="+("demoDate.split('-').reverse().join('/')" if i==3 else "demoDate")+"; f.elements.trip.value='Example holiday'; f.querySelector('button[type=submit]').click();")
+                    act("const mockDate=new Date(Date.now()+42*86400000).toISOString().slice(0,10); const f=document.getElementById('searchForm'); f.elements.origin.value='LGW'; f.elements.destination.value="+json.dumps("CYPRUS" if i==3 else "LCA")+"; f.elements.departure.value="+("mockDate.split('-').reverse().join('/')" if i==3 else "mockDate")+"; f.elements.trip.value='Example holiday'; f.querySelector('button[type=submit]').click();")
                     wait(lambda:act("return document.querySelectorAll('#results article').length>=1"))
                 screenshot(name)
                 if i==3:
