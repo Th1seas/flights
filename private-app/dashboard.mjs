@@ -106,7 +106,7 @@ function draw(){
      const history=s.good.slice(0,30).reverse().map(o=>o.price),lo=Math.min(...history),hi=Math.max(...history);
      const points=history.map((v,i)=>(300*i/Math.max(1,history.length-1))+","+(40-(v-lo)/(hi-lo||1)*35)).join(" ");
      const change=s.change==null?"No previous usable check":s.change===0?"Unchanged":(s.change<0?"↓ ":"↑ ")+dual(Math.abs(s.change),s.latest?.rate)+" since previous usable check";
-     html+="<article><div class='top'><div><h3>"+esc(f.origin)+" → "+esc(f.destination)+" · "+esc(f.flight_number)+"</h3><small>"+esc(displayDate(f.departure))+(f.airline?" · "+esc(f.airline):"")+(f.duration?" · "+mins(f.duration):"")+"</small></div><span class='pill "+s.style+"'>"+s.label+"</span></div>"+(f.depart?"<p class='flight-details'>"+esc(clock(f.depart))+" → "+esc(clock(f.arrive))+" · "+(f.stops===0?"Direct":f.stops+" stop(s)")+"</p>":"")+"<p class='price'>"+(s.current?priceLine(s.amount,s.latest.rate):"—")+" <small style='font-size:12px'>base fare</small></p><p>"+(s.total==null?(f.bag_fee==null?"Baggage not included":"Estimated total unavailable"):dual(s.total,s.latest?.rate)+" estimated total")+"</p><p class='notice'>"+esc(s.reason)+"</p><small>"+esc(change)+(s.low?" · lowest "+esc(dual(s.low.price,s.low.rate)):"")+(s.last&&!s.current?" · last usable fare "+esc(dual(s.last.price,s.last.rate)):"")+"</small>"+(s.latest?.rate?"<p class='muted subtle'>Revolut £1 = €"+s.latest.rate.toFixed(4)+" · "+esc(displayDate(s.latest.rate_at))+"</p>":"")+(history.length>1?"<svg viewBox='0 0 300 44' preserveAspectRatio='none'><polyline points='"+points+"' fill='none' stroke='currentColor' stroke-width='2'/></svg>":"")+"<div class='actions'><button data-edit='"+esc(f.id)+"'>Edit trip / baggage</button><button data-archive='"+esc(f.id)+"'>Stop tracking</button></div></article>";
+     html+="<article><div class='top'><div><h3>"+esc(f.origin)+" → "+esc(f.destination)+" · "+esc(f.flight_number)+"</h3><small>"+esc(displayDate(f.departure))+(f.airline?" · "+esc(f.airline):"")+(f.duration?" · "+mins(f.duration):"")+"</small></div><span class='pill "+s.style+"'>"+s.label+"</span></div>"+(f.depart?"<p class='flight-details'>"+esc(clock(f.depart))+" → "+esc(clock(f.arrive))+" · "+(f.stops===0?"Direct":f.stops+" stop(s)")+"</p>":"")+"<p class='price'>"+(s.current?priceLine(s.amount,s.latest.rate):"—")+" <small style='font-size:12px'>base fare</small></p><p>"+(s.total==null?(f.bag_fee==null?"Baggage not included":"Estimated total unavailable"):dual(s.total,s.latest?.rate)+" estimated total")+"</p><p class='notice'>"+esc(s.reason)+"</p><small>"+esc(change)+(s.low?" · lowest "+esc(dual(s.low.price,s.low.rate)):"")+(s.last&&!s.current?" · last usable fare "+esc(dual(s.last.price,s.last.rate)):"")+"</small>"+(s.latest?.rate?"<p class='muted subtle'>Revolut £1 = €"+s.latest.rate.toFixed(4)+" · "+esc(displayDate(s.latest.rate_at))+"</p>":"")+(history.length>1?"<svg viewBox='0 0 300 44' preserveAspectRatio='none'><polyline points='"+points+"' fill='none' stroke='currentColor' stroke-width='2'/></svg>":"")+"<div class='actions'>"+airlineActions(watchOption(f))+"<button data-edit='"+esc(f.id)+"'>Edit trip / baggage</button><button data-archive='"+esc(f.id)+"'>Stop tracking</button></div></article>";
    }
  }
  $("list").innerHTML=html;
@@ -118,7 +118,7 @@ function form(f){
 }
 $("toggle").onclick=()=>form(null);$("cancel").onclick=()=>{$("form").hidden=true};
 $("form").onsubmit=async e=>{e.preventDefault();$("error").textContent="";const b=Object.fromEntries(new FormData(e.target));if(!editId){b.departure=toISO(b.departure);if(!b.departure){$("error").textContent="Enter a valid departure date (DD/MM/YYYY).";return}}const button=e.submitter||e.target.querySelector('button[type=submit]');button.disabled=true;try{await api("/api/flights"+(editId?"/"+editId:""),{method:editId?"PATCH":"POST",body:JSON.stringify(b)});$("form").hidden=true;await refresh();await usage()}catch(e){$("error").textContent=e.message}finally{button.disabled=false}};
-$("list").onclick=async e=>{const edit=e.target.dataset.edit,id=e.target.dataset.archive;if(edit)form(flights.find(f=>f.id===edit));if(id&&confirm("Stop tracking this flight? Its history will be kept.")){try{await api("/api/flights/"+id,{method:"DELETE"});await refresh();await usage()}catch(e){$("error").textContent=e.message}}};
+$("list").onclick=async e=>{if(e.target.dataset.copy){await copyDetails(e.target);return}const edit=e.target.dataset.edit,id=e.target.dataset.archive;if(edit)form(flights.find(f=>f.id===edit));if(id&&confirm("Stop tracking this flight? Its history will be kept.")){try{await api("/api/flights/"+id,{method:"DELETE"});await refresh();await usage()}catch(e){$("error").textContent=e.message}}};
 function rank(options){
  const score=o=>o.price+o.duration*0.2+o.stops*45+(o.price>=2000?10000:0);
  const compare=(a,b)=>a.price-b.price||a.duration-b.duration||a.number.localeCompare(b.number);
@@ -138,14 +138,28 @@ const packages=o=>{
 };
 function booking(o){
  const from=o.segments[0].from,to=o.segments.at(-1).to,when=date(o.depart),code=o.number.slice(0,2);
- const query=[o.airline,o.number,from+" to "+to,when,"one way"].join(" ");
- const google=o.search_url||"https://www.google.com/search?q="+encodeURIComponent(query+" Google Flights");
  if(!o.stops&&["FR","RK"].includes(code)){
   const params=new URLSearchParams({adults:"1",teens:"0",children:"0",infants:"0",dateOut:when,dateIn:"",discount:"0",isReturn:"false",promoCode:"",originIata:from,destinationIata:to,tpAdults:"1",tpTeens:"0",tpChildren:"0",tpInfants:"0",tpStartDate:when,tpEndDate:"",tpDiscount:"0",tpPromoCode:"",tpOriginIata:from,tpDestinationIata:to});
-  return {url:"https://www.ryanair.com/gb/en/trip/flights/select?"+params.toString(),label:"Ryanair route/date",google};
+  return {url:"https://www.ryanair.com/gb/en/trip/flights/select?"+params.toString(),label:"Ryanair · route & date"};
  }
- const sites={U2:"https://www.easyjet.com/en",EZ:"https://www.easyjet.com/en",EJ:"https://www.easyjet.com/en",EC:"https://www.easyjet.com/en",LS:"https://www.jet2.com/en",W6:"https://www.wizzair.com/en-gb",W9:"https://www.wizzair.com/en-gb",W4:"https://www.wizzair.com/en-gb",A3:"https://en.aegeanair.com/",BA:"https://www.britishairways.com/",LH:"https://www.lufthansa.com/",CY:"https://www.cyprusairways.com/",KL:"https://www.klm.com/",AF:"https://www.airfrance.com/"};
- return {url:!o.stops?sites[code]:null,label:"Airline website (enter date)",google};
+ if(!o.stops&&["W6","W9","W4"].includes(code)){
+  return {url:"https://www.wizzair.com/en-gb/booking/select-flight/"+encodeURIComponent(from)+"/"+encodeURIComponent(to)+"/"+encodeURIComponent(when)+"/null/1/0/0/null",label:"Wizz Air · route & date"};
+ }
+ const sites={FR:"https://www.ryanair.com/gb/en",RK:"https://www.ryanair.com/gb/en",U2:"https://www.easyjet.com/en",EZ:"https://www.easyjet.com/en",EJ:"https://www.easyjet.com/en",EC:"https://www.easyjet.com/en",LS:"https://www.jet2.com/en",W6:"https://www.wizzair.com/en-gb",W9:"https://www.wizzair.com/en-gb",W4:"https://www.wizzair.com/en-gb",A3:"https://en.aegeanair.com/",BA:"https://www.britishairways.com/",LH:"https://www.lufthansa.com/",CY:"https://www.cyprusairways.com/",KL:"https://www.klm.com/",AF:"https://www.airfrance.com/",BY:"https://www.tui.co.uk/",OS:"https://www.austrian.com/",LX:"https://www.swiss.com/",LO:"https://www.lot.com/",GQ:"https://www.skyexpress.gr/en"};
+ return {url:sites[code]||null,label:o.stops?"First airline website (connection)":"Airline website · enter route/date"};
+}
+function airlineActions(o){
+ const link=booking(o),details=[o.airline||"",o.number,o.segments[0].from+" → "+o.segments.at(-1).to,displayDate(o.depart),clock(o.depart)].filter(Boolean).join(" · ");
+ return (link.url?"<a class='airline-link' href='"+esc(link.url)+"' target='_blank' rel='noopener noreferrer'>"+esc(link.label)+"</a>":"<small>Direct airline link unavailable</small>")+"<button type='button' data-copy='"+esc(details)+"'>Copy flight details</button>";
+}
+function watchOption(f){
+ let segments;
+ try{segments=JSON.parse(f.segments)}catch{}
+ if(!Array.isArray(segments)||!segments.length)segments=[{from:f.origin,to:f.destination}];
+ return {number:f.flight_number,airline:f.airline,depart:f.depart||f.departure,stops:f.stops??(segments.length-1),segments};
+}
+async function copyDetails(button){
+ try{await navigator.clipboard.writeText(button.dataset.copy);button.textContent="Copied";}catch{button.textContent=button.dataset.copy;}
 }
 function baggage(s,o,i){
  const id=i+"|"+flightIdentity(o),p=packages(o),chosen=bags.get(id)||{choice:"",fee:""};
@@ -161,8 +175,8 @@ function drawSearch(){
    if(!visible.length)html+="<p>No matching flights. Try a different date or allow connections.</p>";
    for(const o of visible){
      const tracked=flights.some(f=>f.origin===o.segments[0].from&&f.destination===o.segments.at(-1).to&&f.departure===r.departure&&f.flight_number===o.number);
-     const link=booking(o),identity=flightIdentity(o);const arrivalDay=date(o.arrive)!==r.departure?" ("+esc(displayDate(o.arrive))+")":"";
-     html+="<article><div class='top'><div><h3>"+esc(o.airline||o.number)+"</h3><small>"+esc(o.number)+" · "+esc(o.segments[0].from)+" → "+esc(o.segments.at(-1).to)+"</small></div><span class='tag'>"+(o.stops===0?"Direct":o.stops+" stop"+(o.stops===1?"":"s"))+"</span></div><p class='flight-details'><strong>"+esc(clock(o.depart))+" → "+esc(clock(o.arrive))+"</strong>"+arrivalDay+" · "+mins(o.duration)+"</p>"+(o.stops?o.segments.map(x=>"<p class='segment flight-details'>"+esc(x.from)+" "+esc(clock(x.depart))+" → "+esc(x.to)+" "+esc(clock(x.arrive))+" · "+esc(x.number)+"</p>").join(""):"")+"<p class='price'>"+priceLine(o.price,s.rate)+" <small style='font-size:12px'>base fare</small></p>"+(o.price>=2000?"<p class='notice'>Unusually high quote. Verify with the airline.</p>":"")+baggage(s,o,i)+"<div class='actions'><a class='airline-link' href='"+esc(link.google)+"' target='_blank' rel='noopener noreferrer'>Prefilled flight search</a>"+(link.url?"<a class='airline-link' href='"+esc(link.url)+"' target='_blank' rel='noopener noreferrer'>"+esc(link.label)+"</a>":"")+"<button class='watch-star' data-favorite='"+i+"' data-number='"+esc(o.number)+"' data-identity='"+esc(identity)+"' "+(tracked?"disabled":"")+">"+(tracked?"★ Tracking":"☆ Track flight")+"</button></div></article>";
+     const identity=flightIdentity(o);const arrivalDay=date(o.arrive)!==r.departure?" ("+esc(displayDate(o.arrive))+")":"";
+     html+="<article><div class='top'><div><h3>"+esc(o.airline||o.number)+"</h3><small>"+esc(o.number)+" · "+esc(o.segments[0].from)+" → "+esc(o.segments.at(-1).to)+"</small></div><span class='tag'>"+(o.stops===0?"Direct":o.stops+" stop"+(o.stops===1?"":"s"))+"</span></div><p class='flight-details'><strong>"+esc(clock(o.depart))+" → "+esc(clock(o.arrive))+"</strong>"+arrivalDay+" · "+mins(o.duration)+"</p>"+(o.stops?o.segments.map(x=>"<p class='segment flight-details'>"+esc(x.from)+" "+esc(clock(x.depart))+" → "+esc(x.to)+" "+esc(clock(x.arrive))+" · "+esc(x.number)+"</p>").join(""):"")+"<p class='price'>"+priceLine(o.price,s.rate)+" <small style='font-size:12px'>base fare</small></p>"+(o.price>=2000?"<p class='notice'>Unusually high quote. Verify with the airline.</p>":"")+baggage(s,o,i)+"<div class='actions'>"+airlineActions(o)+"<button class='watch-star' data-favorite='"+i+"' data-number='"+esc(o.number)+"' data-identity='"+esc(identity)+"' "+(tracked?"disabled":"")+">"+(tracked?"★ Tracking":"☆ Track flight")+"</button></div></article>";
    }
    if(options.length>8&&!expanded.has(i))html+="<button data-more='"+i+"'>Show all "+options.length+" results</button>";
  }
@@ -171,6 +185,7 @@ function drawSearch(){
 for(const name of ["best","cheap","fast"]){$(name).onclick=()=>{sortMode=name;for(const b of ["best","cheap","fast"])$(b).setAttribute("aria-pressed",b===name);drawSearch()}}
 $("direct").onchange=drawSearch;
 $("results").onclick=async e=>{
+ if(e.target.dataset.copy){await copyDetails(e.target);return}
  const i=e.target.dataset.favorite;if(e.target.dataset.more!==undefined){expanded.add(Number(e.target.dataset.more));drawSearch();return}
  if(i===undefined)return;const s=searches[Number(i)],number=e.target.dataset.number,identity=e.target.dataset.identity,o=s.options.find(x=>flightIdentity(x)===identity),bag=bags.get(i+"|"+identity);if(!o)return;const button=e.target;button.disabled=true;$("searchError").textContent="";
  try{await api("/api/favourites",{method:"POST",body:JSON.stringify({...s.route,number,actual_origin:o.segments[0].from,actual_destination:o.segments.at(-1).to,trip:tripName,bag_fee:bag?.choice&&bag.fee!==""?Number(bag.fee):null})});$("searchStatus").textContent="Flight added to your watchlist.";await refresh();await usage()}

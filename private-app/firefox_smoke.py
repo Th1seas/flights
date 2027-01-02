@@ -97,6 +97,8 @@ def main():
               const dayButton=document.querySelector("[data-depart='2030-07-01']");check(dayButton,"Nearby-date buttons: "+document.querySelector("#searchError").textContent);dayButton.click();await new Promise(r=>setTimeout(r,150));
               check(calls.filter(c=>c.path==="/api/search").length===1,"Date search");
               const card=document.querySelector("#results article");check(card&&card.innerText.includes("NCL → PFO"),"Result airport");
+              const directLink=card.querySelector(".actions a");check(directLink&&new URL(directLink.href).hostname==="www.ryanair.com"&&new URL(directLink.href).searchParams.get("dateOut")==="2030-07-01","Official airline booking link");
+              check(![...card.querySelectorAll(".actions a")].some(a=>/google|skyscanner/.test(a.href)),"Third-party booking link");
               const picker=card.querySelector("[data-bag-choice]");picker.value="Plus · 20kg checked";picker.dispatchEvent(new Event("input",{bubbles:true}));
               const fee=card.querySelector("[data-bag-fee]");fee.value="20.50";fee.dispatchEvent(new Event("input",{bubbles:true}));
               check(card.querySelector("[data-bag-total]").textContent.includes("£110.5"),"Baggage total");

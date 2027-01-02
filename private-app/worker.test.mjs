@@ -214,3 +214,12 @@ test("best gives Larnaca a small preference without overriding much better Papho
  const p={number:"XX101",price:50,duration:100,stops:0,segments:[{from:"NCL",to:"PFO"}]};
  assert.equal(rankOptions([p,l],"best")[0],p);const equal={...p,price:l.price,duration:l.duration};assert.equal(rankOptions([equal,l],"best")[0],l);assert.equal(rankOptions([p,l],"cheap")[0],p);assert.equal(rankOptions([p,l],"fast")[0],p);
 });
+
+test("booking links go directly to airline domains, with no third-party redirect",async()=>{
+ const vm=await import("node:vm");const {HTML}=await import("./dashboard.mjs");const el={},document={getElementById(id){return el[id]??={}}},context={document,URLSearchParams,URL,fetch:()=>new Promise(()=>{})};
+ vm.runInNewContext(HTML.match(/<script>([\\s\\S]*?)<\\/script>/)[1],context);
+ const flight={number:"FR123",depart:"2030-07-01 09:00",segments:[{from:"NCL",to:"PFO"}],stops:0};const fn=vm.runInNewContext("booking",context);
+ const ryanair=new URL(fn(flight).url);assert.equal(ryanair.hostname,"www.ryanair.com");assert.equal(ryanair.searchParams.get("dateOut"),"2030-07-01");assert.equal(ryanair.searchParams.get("destinationIata"),"PFO");
+ const wizz=new URL(fn({...flight,number:"W6123"}).url);assert.equal(wizz.hostname,"www.wizzair.com");assert.match(wizz.pathname,/NCL\\/PFO\\/2030-07-01/);
+ assert.equal(new URL(fn({...flight,number:"LS123"}).url).hostname,"www.jet2.com");assert.equal(fn({...flight,number:"XX123"}).url,null);
+});
