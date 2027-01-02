@@ -166,6 +166,10 @@ function booking(o){
  if(!o.stops&&["W6","W9","W4"].includes(code)){
   return {url:"https://www.wizzair.com/en-gb/booking/select-flight/"+encodeURIComponent(from)+"/"+encodeURIComponent(to)+"/"+encodeURIComponent(when)+"/null/1/0/0/null",label:"Wizz Air · route & date"};
  }
+ if(!o.stops&&(code==="BY"||/^TOM[0-9]/.test(o.number)||/^TUI Airways$/i.test(o.airline||""))&&/^[A-Z]{3}$/.test(from)&&/^[A-Z]{3}$/.test(to)&&/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(when)){
+  const params=new URLSearchParams({"flyingFrom[]":from,"flyingTo[]":to,depDate:when,adults:"1",children:"0",childAge:"",choiceSearch:"true",searchType:"pricegrid",nearByAirports:"false",currency:"false",isOneWay:"true"});
+  return {url:"https://www.tui.co.uk/flight/search?"+params.toString(),label:"TUI · route & date"};
+ }
  const sites={FR:"https://www.ryanair.com/gb/en",RK:"https://www.ryanair.com/gb/en",U2:"https://www.easyjet.com/en",EZ:"https://www.easyjet.com/en",EJ:"https://www.easyjet.com/en",EC:"https://www.easyjet.com/en",LS:"https://www.jet2.com/en",W6:"https://www.wizzair.com/en-gb",W9:"https://www.wizzair.com/en-gb",W4:"https://www.wizzair.com/en-gb",A3:"https://en.aegeanair.com/",BA:"https://www.britishairways.com/",LH:"https://www.lufthansa.com/",CY:"https://www.cyprusairways.com/",KL:"https://www.klm.com/",AF:"https://www.airfrance.com/",BY:"https://www.tui.co.uk/flight/",OS:"https://www.austrian.com/",LX:"https://www.swiss.com/",LO:"https://www.lot.com/",GQ:"https://www.skyexpress.gr/en"};
  return {url:sites[code]||null,label:o.stops?"First airline website (connection)":"Airline website · enter route/date"};
 }

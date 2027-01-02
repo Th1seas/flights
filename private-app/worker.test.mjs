@@ -223,6 +223,8 @@ test("booking links go directly to airline domains, with no third-party redirect
  const ba=new URL(fn({...flight,number:"BA123",stops:1,segments:[{from:"NCL",to:"LHR"},{from:"LHR",to:"LCA"}]}).url);assert.equal(ba.hostname,"www.britishairways.com");assert.equal(ba.pathname,"/travel/book/public/en_gb/flightList");assert.equal(ba.searchParams.get("onds"),"NCL-LCA_2030-07-01");assert.equal(ba.searchParams.get("ad"),"1");
  const wizz=new URL(fn({...flight,number:"W6123"}).url);assert.equal(wizz.hostname,"www.wizzair.com");assert.match(wizz.pathname,/NCL\/PFO\/2030-07-01/);
  const jet2=new URL(fn({...flight,number:"LS123"}).url);assert.equal(jet2.hostname,"app.jet2.com");assert.match(jet2.pathname,/newcastle\/paphos/);assert.equal(jet2.searchParams.get("from"),"2030-07-01");assert.equal(fn({...flight,number:"XX123"}).url,null);
+ const tui=new URL(fn({...flight,number:"BY123"}).url);assert.equal(tui.hostname,"www.tui.co.uk");assert.equal(tui.pathname,"/flight/search");assert.equal(tui.searchParams.get("flyingFrom[]"),"NCL");assert.equal(tui.searchParams.get("flyingTo[]"),"PFO");assert.equal(tui.searchParams.get("depDate"),"2030-07-01");assert.equal(tui.searchParams.get("adults"),"1");assert.equal(tui.searchParams.get("isOneWay"),"true");
+ const tuireturn=new URL(fn({...flight,number:"TOM123",segments:[{from:"PFO",to:"NCL"}]}).url);assert.equal(tuireturn.searchParams.get("flyingFrom[]"),"PFO");assert.equal(tuireturn.searchParams.get("flyingTo[]"),"NCL");
 });
 
 test("£10k provider placeholders remain trackable, never treated as a fare",async()=>{
