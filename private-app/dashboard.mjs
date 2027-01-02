@@ -1,3 +1,37 @@
+const AVIOS_CHART=[["ABZ AMS BHD BSL EGC BER BLL BOD BRU CMF CGN CPH DUB DUS EDI FRA GVA GLA GOT GNB GCI HAM HAJ INN INV JER LUX LYS MAN MRS LIN MXP MPL MUC NCL NCE NUE CDG PRG RTM SZG EAS TLN TLS TRN ZRH",10000,10750,16500,18000,2.5,20],["ALC ALG BCN BRI BIA BLQ BDS BUD CAG DBV FAO FSC FLR GIB GRZ IBZ KRK LIS LJU MAD AGP MAH NAP OLB OSL PMO PMI PSA PEG OPO RMI FCO SVQ SPU ARN TIV VLC VCE VRN VIE WAW",13000,14000,22000,24500,2.5,20],["AGA AYT ATH BJV OTP CTA CHQ CFU DLM FUE FNC LPA HER IST IVL KLX EFL KGS ACE LCA MLA RAK JMK PFO PVK PDL RBA KEF RHO RVN JTR JSI SOF SKG TIA TFS TOS ZTH",15000,16750,26750,30000,2.5,20],["AMM CAI SSH TBS TLV",15000,16750,26750,30000,52.5,130]];
+const AVIOS_CALENDAR=["1-3","11-14,18-22","25-29","2-4,8-12,29-30","1-3,27-31","4-6,18-20,25-27","3-5,9-12,14-19,21-31","1-31","3-5,10-12,17-19,24-26","21-24,28-31","20,28-29","11-12,17-24,26-31"];
+export function estimateAvios(option, cashFare=null) {
+ const segments=option.segments||[];
+ const ba=segments.filter(s=>/^BA[0-9]/i.test(s.number||(segments.length===1?option.number:"")||""));
+ if(!ba.length&&!/^BA[0-9]/i.test(option.number||""))return null;
+ const result={eligibility:"BA-marketed flight; reward candidate if operated by BA or an eligible partner; exact seat unconfirmed",source:"Published short-haul reward chart (Aug 2026) and 2027 peak calendar (Dec 2026)",valuation_pence:1};
+ if(!ba.length||ba.length!==segments.length||ba.some(s=>s.airline&&!/british airways|^BA$|euroflyer|cityflyer/i.test(s.airline)))return {...result,reason:"Mixed, unknown or partner airlines: BA pricing not established."};
+ const london=a=>["LHR","LGW","LCY","LON"].includes(a);
+ const legs=ba.map((s,i)=>{
+  const dest=london(s.from)&&!london(s.to)?s.to:london(s.to)&&!london(s.from)?s.from:"";
+  const row=AVIOS_CHART.find(r=>r[0].split(" ").includes(dest));
+  if(!row)return null;
+  const day=String(s.depart||(i===0?option.depart:"")||"").slice(0,10),m=Number(day.slice(5,7)),d=Number(day.slice(8,10));
+  const known=/^2027-[0-9]{2}-[0-9]{2}$/.test(day)&&m>=1&&m<=12&&d>=1&&d<=31;
+  const peak=known?AVIOS_CALENDAR[m-1].split(",").some(range=>{const [a,b]=range.split("-").map(Number);return d>=a&&d<=(b??a)}):null;
+  return {route:s.from+"–"+s.to,day,peak,eco:[peak===true?row[2]:row[1],peak===false?row[1]:row[2]],biz:[peak===true?row[4]:row[3],peak===false?row[3]:row[4]],ecoCash:row[5],bizCash:row[6]};
+ });
+ if(legs.some(x=>!x))return {...result,reason:"Reward chart not available for every leg; check BA for the itinerary price."};
+ const totals=(a,c)=>({points_min:legs.reduce((t,l)=>t+l[a][0],0),points_max:legs.reduce((t,l)=>t+l[a][1],0),estimated_cash_gbp:legs.reduce((t,l)=>t+l[c],0)});
+ const economy=totals("eco","ecoCash"),business=totals("biz","bizCash");
+ for(const cabin of [economy,business]){
+  cabin.break_even_min_gbp=cabin.estimated_cash_gbp+cabin.points_min/100;
+  cabin.break_even_max_gbp=cabin.estimated_cash_gbp+cabin.points_max/100;
+ }
+ if(typeof cashFare==="number"&&Number.isFinite(cashFare)&&cashFare>0){
+  const net=cashFare-economy.estimated_cash_gbp;
+  const a=net*100/economy.points_max,b=net*100/economy.points_min;
+  economy.value_min_pence=Math.round(Math.min(a,b)*100)/100;
+  economy.value_max_pence=Math.round(Math.max(a,b)*100)/100;
+  economy.recommendation=Math.min(a,b)>=1?"Consider Avios":Math.max(a,b)<1?"Prefer cash":"Depends on peak price";
+ }
+ return {...result,legs,connections:legs.length>1,economy,business};
+}
 export const HTML=`<!doctype html>
 <html lang="en-GB"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>FlightWatch</title>
 <style>
@@ -30,6 +64,9 @@ export const HTML=`<!doctype html>
 <div id="pairList"></div><main id="list"></main><details class="card pair-report"><summary>Connect daily phone / Dot reports</summary><p class="notice">Generate a revocable read-only report link and share it privately with your Dot. It cannot change your watchlist, book flights or start fare searches. Generating a new link revokes the old one.</p><div class="row"><button id="generateReport" type="button">Generate report link</button><button id="revokeReport" type="button">Revoke link</button></div><input id="reportLink" aria-label="Private report link" readonly hidden><p id="reportStatus" role="status" class="notice"></p></details></section>
 <footer><small>Google Flights fare estimates, excluding any unquoted baggage. Euros use the published Revolut rate captured with the check, before any plan-specific fees. Confirm the price with the airline.</small></footer>
 <script>
+const AVIOS_CHART=${JSON.stringify(AVIOS_CHART)},AVIOS_CALENDAR=${JSON.stringify(AVIOS_CALENDAR)};
+${estimateAvios.toString()}
+
 const $=id=>document.getElementById(id);
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
 const cash=v=>v==null?"—":"£"+Number(v).toLocaleString("en-GB",{maximumFractionDigits:2});
@@ -118,7 +155,7 @@ function draw(){
      const history=s.good.slice(0,30).reverse().map(o=>o.price),lo=Math.min(...history),hi=Math.max(...history);
      const points=history.map((v,i)=>(300*i/Math.max(1,history.length-1))+","+(40-(v-lo)/(hi-lo||1)*35)).join(" ");
      const change=s.change==null?"No previous usable check":s.change===0?"Unchanged":(s.change<0?"↓ ":"↑ ")+dual(Math.abs(s.change),s.latest?.rate)+" since previous usable check";
-     html+="<article><div class='top'><div><h3>"+esc(f.origin)+" → "+esc(f.destination)+" · "+esc(f.flight_number)+"</h3>"+aviosFlag(watchOption(f))+"<small>"+esc(displayDate(f.departure))+(f.airline?" · "+esc(f.airline):"")+(f.duration?" · "+mins(f.duration):"")+"</small></div><span class='pill "+s.style+"'>"+s.label+"</span></div>"+(f.depart?"<p class='flight-details'>"+esc(clock(f.depart))+" → "+esc(clock(f.arrive))+" · "+(f.stops===0?"Direct":f.stops+" stop(s)")+"</p>":"")+"<p class='price'>"+(s.current?priceLine(s.amount,s.latest.rate):"—")+" <small style='font-size:12px'>base fare</small></p><p>"+(s.total==null?(f.bag_fee==null?"Baggage not included":"Estimated total unavailable"):dual(s.total,s.latest?.rate)+" estimated total")+"</p><p class='notice'>"+esc(s.reason)+"</p><small>"+esc(change)+(s.low?" · lowest "+esc(dual(s.low.price,s.low.rate)):"")+(s.last&&!s.current?" · last usable fare "+esc(dual(s.last.price,s.last.rate)):"")+"</small>"+(s.latest?.rate?"<p class='muted subtle'>Revolut £1 = €"+s.latest.rate.toFixed(4)+" · "+esc(displayDate(s.latest.rate_at))+"</p>":"")+(history.length>1?"<svg viewBox='0 0 300 44' preserveAspectRatio='none'><polyline points='"+points+"' fill='none' stroke='currentColor' stroke-width='2'/></svg>":"")+"<div class='actions'>"+airlineActions(watchOption(f))+"<button data-edit='"+esc(f.id)+"'>Edit trip / baggage</button><button data-archive='"+esc(f.id)+"'>Stop tracking</button></div></article>";
+     html+="<article><div class='top'><div><h3>"+esc(f.origin)+" → "+esc(f.destination)+" · "+esc(f.flight_number)+"</h3>"+aviosFlag({...watchOption(f),price:s.current?s.amount:null})+"<small>"+esc(displayDate(f.departure))+(f.airline?" · "+esc(f.airline):"")+(f.duration?" · "+mins(f.duration):"")+"</small></div><span class='pill "+s.style+"'>"+s.label+"</span></div>"+(f.depart?"<p class='flight-details'>"+esc(clock(f.depart))+" → "+esc(clock(f.arrive))+" · "+(f.stops===0?"Direct":f.stops+" stop(s)")+"</p>":"")+"<p class='price'>"+(s.current?priceLine(s.amount,s.latest.rate):"—")+" <small style='font-size:12px'>base fare</small></p><p>"+(s.total==null?(f.bag_fee==null?"Baggage not included":"Estimated total unavailable"):dual(s.total,s.latest?.rate)+" estimated total")+"</p><p class='notice'>"+esc(s.reason)+"</p><small>"+esc(change)+(s.low?" · lowest "+esc(dual(s.low.price,s.low.rate)):"")+(s.last&&!s.current?" · last usable fare "+esc(dual(s.last.price,s.last.rate)):"")+"</small>"+(s.latest?.rate?"<p class='muted subtle'>Revolut £1 = €"+s.latest.rate.toFixed(4)+" · "+esc(displayDate(s.latest.rate_at))+"</p>":"")+(history.length>1?"<svg viewBox='0 0 300 44' preserveAspectRatio='none'><polyline points='"+points+"' fill='none' stroke='currentColor' stroke-width='2'/></svg>":"")+"<div class='actions'>"+airlineActions(watchOption(f))+"<button data-edit='"+esc(f.id)+"'>Edit trip / baggage</button><button data-archive='"+esc(f.id)+"'>Stop tracking</button></div></article>";
    }
  }
  $("list").innerHTML=html;drawPairs();
@@ -268,12 +305,23 @@ function ensureAvios(force=false){
  aviosLoading=api("/api/avios").then(v=>{aviosData=v}).catch(()=>{}).finally(()=>{aviosLoading=null;refreshAviosBadges()});
  return aviosLoading;
 }
+function aviosPrice(o){
+ const estimate=estimateAvios(o,o.price);
+ if(!estimate)return "";
+ if(!estimate.economy)return "<small class='avios-source'>"+esc(estimate.eligibility)+". "+esc(estimate.reason)+"</small>";
+ const fmt=n=>n.toLocaleString("en-GB"),range=(a,b)=>a===b?fmt(a):fmt(a)+"–"+fmt(b),money=n=>"£"+n.toFixed(2);
+ const line=(name,c)=>"<div><strong>"+name+"</strong> · "+range(c.points_min,c.points_max)+" Avios + ~"+money(c.estimated_cash_gbp)+"</div>";
+ const e=estimate.economy,b=estimate.business;
+ const value=e.recommendation?"<div><strong>"+esc(e.recommendation)+"</strong> · "+e.value_min_pence.toFixed(2)+(e.value_min_pence===e.value_max_pence?"":"–"+e.value_max_pence.toFixed(2))+"p/Avios (economy base fare)</div>":"<small>Current cash fare unavailable for comparison.</small>";
+ const dates=estimate.legs.map(l=>l.route+" "+(l.peak===null?"peak status unknown":l.peak?"peak":"off-peak")).join(" · ");
+ return "<div class='avios-status'><small class='avios-source'>BA reward candidate · estimated, not a confirmed reward ticket</small>"+line("Economy",e)+line("Business",b)+value+"<details><summary>Value & assumptions</summary><small>At 1p/Avios, business is worth considering if comparable business cash fare exceeds "+money(b.break_even_min_gbp)+(b.break_even_min_gbp===b.break_even_max_gbp?"":"–"+money(b.break_even_max_gbp))+". No business cash quote available. "+esc(dates)+". Per person, one-way; most Avios / least cash option. "+(estimate.connections?"Sum of sectors, actual connecting quote may differ. ":"")+"Baggage and vouchers not included in comparison. <a href='https://www.turningleftforless.com/british-airways-short-haul-award-chart/' target='_blank' rel='noopener noreferrer'>Reward chart Aug 2026</a> · <a href='https://seatpigeon.com/guides/avios-peak-dates-2027/' target='_blank' rel='noopener noreferrer'>2027 peak calendar</a>. Confirm the exact award and price with BA before transferring points.</small></details></div>";
+}
 function aviosFlag(o){
  const legs=aviosLegs(o);if(!legs.length&&!aviosPossible(o))return "";
- const link=" <a class='tag airline-link' href='https://www.britishairways.com/content/the-british-airways-club/avios/spending-avios/reward-availability' target='_blank' rel='noopener noreferrer'>Avios · check reward seats</a>";
- if(!legs.length)return link;
+ const link=" <a class='tag airline-link' href='https://www.britishairways.com/content/the-british-airways-club/avios/spending-avios/reward-availability' target='_blank' rel='noopener noreferrer'>BA · verify exact reward seat &amp; price</a>";
+ if(!legs.length)return link+aviosPrice(o);
  ensureAvios();
- return link+"<div class='avios-status' data-avios-legs='"+esc(JSON.stringify(legs))+"'>"+renderAvios(legs,aviosData)+"</div>";
+ return aviosPrice(o)+link+"<div class='avios-status' data-avios-legs='"+esc(JSON.stringify(legs))+"'>"+renderAvios(legs,aviosData)+"</div>";
 }
 function airlineActions(o){
  const link=booking(o),details=[o.airline||"",o.number,o.segments[0].from+" → "+o.segments.at(-1).to,displayDate(o.depart),String(o.depart||"").length>10?clock(o.depart):""].filter(Boolean).join(" · ");
@@ -282,7 +330,7 @@ function airlineActions(o){
 function watchOption(f){
  let segments;
  try{segments=JSON.parse(f.segments)}catch{}
- if(!Array.isArray(segments)||!segments.length)segments=[{from:f.origin,to:f.destination}];
+ if(!Array.isArray(segments)||!segments.length)segments=[{from:f.origin,to:f.destination,number:f.flight_number,depart:f.departure,airline:f.airline}];
  return {number:f.flight_number,airline:f.airline,depart:f.depart||f.departure,stops:f.stops??(segments.length-1),segments};
 }
 async function copyDetails(button){

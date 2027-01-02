@@ -1,4 +1,4 @@
-import { HTML } from "./dashboard.mjs";
+import { HTML, estimateAvios } from "./dashboard.mjs";
 import { configured, authenticated, verifyPassword, sessionCookie, expiredCookie, loginPage } from "./auth.mjs";
 import { route, search, cachedSearch, record, dailyNext, authorizedService, rankOptions, SearchError, publishRate, usage, calendarSearch } from "./search.mjs";
 // Open, independently collected route/day Avios data. No user travel details are sent to the source.
@@ -90,10 +90,16 @@ function reportAwards(f,feed){
   return {route,day,cabins:Number.isFinite(n)?[["Economy",1],["Premium economy",2],["Business",4],["First",8]].filter(c=>n&c[1]).map(c=>c[0]):null,updated_at:feed?.updated_at??null,note:"Route/day report, not confirmed individual-flight availability."};
  });
 }
+function reportEstimate(f){
+ let segments;try{segments=JSON.parse(f.segments)}catch{}
+ if(!Array.isArray(segments)||!segments.length)segments=[{from:f.origin,to:f.destination,number:f.flight_number,depart:f.departure,airline:f.airline}];
+ const latest=f.observations[0],price=latest?.status==="ok"&&latest.day===day()?latest.price:null;
+ return estimateAvios({segments,number:f.flight_number,depart:f.depart||f.departure},price);
+}
 async function reportPayload(env){
  const [flights,pairs,stats]=await Promise.all([list(env),listPairs(env),usage(env).catch(()=>null)]);
  const feed=flights.some(f=>/(^|\+)BA[0-9]/.test(f.flight_number||""))?await rewardAvailability().catch(()=>null):null;
- return {generated_at:new Date().toISOString(),usage:stats,pairs,flights:flights.map(f=>({...f,observations:f.observations.slice(0,30),avios:reportAwards(f,feed)}))};
+ return {generated_at:new Date().toISOString(),usage:stats,pairs,flights:flights.map(f=>({...f,observations:f.observations.slice(0,30),avios:reportAwards(f,feed),avios_estimate:reportEstimate(f)}))};
 }
 // The fragment stays in the private browser and is never sent in URLs or access logs.
 const REPORT_HTML='<!doctype html><html lang="en"><meta charset="utf-8"><meta name="robots" content="noindex"><meta name="viewport" content="width=device-width, initial-scale=1"><title>FlightWatch private read-only report</title><style>body{font:15px system-ui;margin:20px;max-width:1000px}pre{white-space:pre-wrap;overflow-wrap:anywhere}</style><h1>FlightWatch daily report</h1><p id="status">Loading private snapshot…</p><pre id="report"></pre><script>(async()=>{const token=location.hash.slice(1);history.replaceState(null,"",location.pathname);try{const r=await fetch("/api/report",{headers:{Authorization:"Bearer "+token}});if(!r.ok)throw Error();document.getElementById("report").textContent=JSON.stringify(await r.json(),null,2);document.getElementById("status").textContent="Read-only snapshot. No fare search was triggered."}catch{document.getElementById("status").textContent="This report link is invalid or revoked. Generate a new one in FlightWatch."}})();</script></html>';
