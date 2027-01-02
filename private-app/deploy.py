@@ -77,6 +77,8 @@ def http(url, method="GET", data=None, headers=None):
             return res.status, res.headers, res.read(100000)
     except urllib.error.HTTPError as ex:
         return ex.code, ex.headers, ex.read(100000)
+    except (urllib.error.URLError, TimeoutError, OSError):
+        return 0, {}, b""
 
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -137,15 +139,20 @@ def main():
     api("PUT", "/workers/scripts/" + NAME, data=data, content_type=content_type)
     api("POST", "/workers/scripts/" + NAME + "/subdomain", {"enabled": True, "previews_enabled": False})
     print("Worker deployed with private login and disabled previews.")
+    smoke(subdomain)
+
+
+def smoke(subdomain):
     origin = "https://" + NAME + "." + subdomain + ".workers.dev"
+    print("Dashboard URL: " + origin + "/", flush=True)
     # Check HTTP behavior after propagation; never log bodies or credentials.
-    for i in range(8):
+    for i in range(12):
         status, _, page = http(origin + "/")
         if status == 200 and b"Shared password" in page:
             break
         time.sleep(5)
     else:
-        sys.exit("Worker deployed but login page not yet verified.")
+        sys.exit("Worker deployed but login page not yet verified; HTTP status " + str(status))
     status, _, _ = http(origin + "/api/flights")
     if status != 401:
         sys.exit("Unauthenticated API was not denied; do not use the app.")
@@ -161,13 +168,18 @@ def main():
     if status != 200 or "flights" not in json.loads(body):
         sys.exit("Authenticated D1 read failed.")
     print("Live login and protected database read verified.")
-    print("Dashboard URL: " + origin + "/")
+    print("Dashboard ready.")
 
 
 if __name__ == "__main__":
     try:
-        main()
+        if "--verify-only" in sys.argv:
+            if not TOKEN or not re.fullmatch(r"[a-fA-F0-9]{32}", ACCOUNT) or not 24 <= len(PASSWORD) <= 512:
+                sys.exit("Setup secrets missing.")
+            smoke(api("GET", "/workers/subdomain")["subdomain"])
+        else:
+            main()
     except ApiFailure as ex:
         sys.exit("Cloudflare operation failed: HTTP " + str(ex.status) + " codes " + str(ex.codes))
-    except Exception:
-        sys.exit("Setup failed; no secrets were logged.")
+    except Exception as ex:
+        sys.exit("Setup failed (" + type(ex).__name__ + "); no secrets were logged.")

@@ -28,4 +28,4 @@ jobs:
           CF_DEPLOY_TOKEN: ${{ secrets.CF_DEPLOY_TOKEN }}
           CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
           FLIGHTWATCH_PASSWORD: ${{ secrets.FLIGHTWATCH_PASSWORD }}
-        run: python3 private-app/deploy.py
+        run: python3 private-app/deploy.py --verify-only
