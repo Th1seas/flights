@@ -225,6 +225,9 @@ test("booking links go directly to airline domains, with no third-party redirect
  const jet2=new URL(fn({...flight,number:"LS123"}).url);assert.equal(jet2.hostname,"app.jet2.com");assert.match(jet2.pathname,/newcastle\/paphos/);assert.equal(jet2.searchParams.get("from"),"2030-07-01");assert.equal(fn({...flight,number:"XX123"}).url,null);
  const tui=new URL(fn({...flight,number:"BY123"}).url);assert.equal(tui.hostname,"www.tui.co.uk");assert.equal(tui.pathname,"/flight/search");assert.equal(tui.searchParams.get("flyingFrom[]"),"NCL");assert.equal(tui.searchParams.get("flyingTo[]"),"PFO");assert.equal(tui.searchParams.get("depDate"),"2030-07-01");assert.equal(tui.searchParams.get("adults"),"1");assert.equal(tui.searchParams.get("isOneWay"),"true");
  const tuireturn=new URL(fn({...flight,number:"TOM123",segments:[{from:"PFO",to:"NCL"}]}).url);assert.equal(tuireturn.searchParams.get("flyingFrom[]"),"PFO");assert.equal(tuireturn.searchParams.get("flyingTo[]"),"NCL");
+ const ez=fn({...flight,number:"U2123",segments:[{from:"LGW",to:"LCA"}]});assert.equal(ez.url,"https://www.easyjet.com/en/cheap-flights/london-gatwick/cyprus-larnaca");assert.match(ez.label,/select date/);
+ const a3=new URL(fn({...flight,number:"A3123",segments:[{from:"LCA",to:"ATH"}]}).url);assert.equal(a3.hostname,"en.aegeanair.com");assert.equal(a3.searchParams.get("dep"),"LCA");assert.equal(a3.searchParams.get("arr"),"ATH");assert.equal(a3.searchParams.get("month"),"2030-7");
+ const cy=fn({...flight,number:"CY123",segments:[{from:"STN",to:"LCA"}]});assert.equal(cy.url,"https://www.cyprusairways.com/en/flights-from-london-to-larnaka");assert.match(cy.label,/select date/);
 });
 
 test("£10k provider placeholders remain trackable, never treated as a fare",async()=>{
