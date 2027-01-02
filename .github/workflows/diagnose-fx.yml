@@ -1,0 +1,36 @@
+name: Diagnose public Revolut exchange rate
+on:
+  push:
+    branches: [private-dashboard]
+    paths: ['.github/workflows/diagnose-fx.yml']
+permissions: {}
+jobs:
+  diagnose:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fetch public converter and inspect rate markup
+        run: |
+          python3 - <<'PY'
+          import html,re,urllib.request,urllib.error
+          url='https://www.revolut.com/en-GB/currency-converter/convert-gbp-to-eur-exchange-rate/'
+          try:
+              with urllib.request.urlopen(urllib.request.Request(url,headers={'Accept':'text/html','User-Agent':'FlightWatch public exchange-rate checker'}),timeout=15) as r:
+                  body=r.read(3_000_000).decode('utf-8','replace')
+                  print('HTTP',r.status,'bytes',len(body))
+          except urllib.error.HTTPError as e:
+              print('HTTP',e.code)
+              raise SystemExit(0)
+          except Exception as e:
+              print('Connection failure',type(e).__name__)
+              raise SystemExit(0)
+          marker=body.lower().find('our current rate')
+          print('Marker found:',marker>=0)
+          if marker>=0:
+              part=html.unescape(re.sub(r'<[^>]+>',' ',body[marker:marker+2000]))
+              print('Public rate text:',re.sub(r'\s+',' ',part)[:350])
+          text=html.unescape(re.sub(r'<[^>]+>',' ',body))
+          for match in re.finditer(r'£\s*1(?:\.00)?\s*=\s*€\s*[0-9]+[.,][0-9]{2,6}',text):
+              print('Rate match:',match.group(0));break
+          else:
+              print('No exact rate match')
+          PY
