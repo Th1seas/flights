@@ -98,7 +98,7 @@ def main():
               throw Error("Unexpected route");
             };
             (async()=>{try{
-              if(aviosLoading)await aviosLoading;aviosData=null;aviosLoading=null;aviosAttempt=0;
+              await ensureAvios(true);
               const form=document.querySelector("#searchForm"), check=(x,msg)=>{if(!x)throw Error(msg)};
               form.elements.origin.value="NCL";form.elements.destination.value="CYPRUS";form.elements.departure.value="01/07/2030";form.elements.return.value="03/07/2030";
               form.elements.flex.checked=true;form.querySelector('button[type=submit]').click();await new Promise(r=>setTimeout(r,80));
@@ -106,7 +106,7 @@ def main():
               const dayButton=document.querySelector("[data-depart='2030-07-01']");check(dayButton,"Nearby-date buttons: "+document.querySelector("#searchError").textContent);dayButton.click();await new Promise(r=>setTimeout(r,150));
               check(calls.filter(c=>c.path==="/api/search").length===1,"Date search");
               const tui=[...document.querySelectorAll("#results article")].find(x=>x.innerText.includes("BY123"));check(tui?.innerText.toLowerCase().includes("price unavailable")&&!tui.innerText.includes("£10,000"),"Invalid TUI fare display");const tuiLink=new URL(tui.querySelector(".actions a").href);check(tuiLink.hostname==="www.tuifly.com"&&tuiLink.searchParams.get("begin")==="2030-07-01"&&tuiLink.searchParams.get("destination")==="PFO","TUI prefilled link");const card=document.querySelector("#results article");check(card&&card.innerText.includes("NCL → PFO"),"Result airport");
-              const ba=[...document.querySelectorAll("#results article")].find(x=>x.innerText.includes("BA100+BA200"));if(aviosLoading)await aviosLoading;check(ba?.innerText.includes("Economy reported")&&ba.innerText.includes("Business reported")&&ba.innerText.includes("not a confirmed seat"),"Avios route badges: "+ba?.querySelector("[data-avios-legs]")?.textContent);check(calls.filter(c=>c.path==="/api/avios").length===1,"One open reward-data request");
+              const ba=[...document.querySelectorAll("#results article")].find(x=>x.innerText.includes("BA100+BA200"));check(ba?.innerText.includes("Economy reported")&&ba.innerText.includes("Business reported")&&ba.innerText.includes("not a confirmed seat"),"Avios route badges: "+ba?.querySelector("[data-avios-legs]")?.textContent);check(calls.filter(c=>c.path==="/api/avios").length===1,"One open reward-data request");
               const directLink=card.querySelector(".actions a");check(directLink&&new URL(directLink.href).hostname==="www.ryanair.com"&&new URL(directLink.href).searchParams.get("dateOut")==="2030-07-01","Official airline booking link");
               check(![...card.querySelectorAll(".actions a")].some(a=>/google|skyscanner/.test(a.href)),"Third-party booking link");
               const picker=card.querySelector("[data-bag-choice]");picker.value="Plus · 20kg checked";picker.dispatchEvent(new Event("input",{bubbles:true}));

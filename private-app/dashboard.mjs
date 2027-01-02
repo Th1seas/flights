@@ -261,10 +261,12 @@ function renderAvios(legs,data,now=Date.now()){
 function refreshAviosBadges(){
  for(const el of document.querySelectorAll?.("[data-avios-legs]")||[]){try{el.innerHTML=renderAvios(JSON.parse(el.dataset.aviosLegs),aviosData)}catch{}}
 }
-function ensureAvios(){
- if(aviosLoading||Date.now()-aviosAttempt<10*60000)return;
+function ensureAvios(force=false){
+ if(aviosLoading)return force?aviosLoading.then(()=>ensureAvios(true)):aviosLoading;
+ if(!force&&Date.now()-aviosAttempt<10*60000)return Promise.resolve();
  aviosAttempt=Date.now();
  aviosLoading=api("/api/avios").then(v=>{aviosData=v}).catch(()=>{}).finally(()=>{aviosLoading=null;refreshAviosBadges()});
+ return aviosLoading;
 }
 function aviosFlag(o){
  const legs=aviosLegs(o);if(!legs.length&&!aviosPossible(o))return "";
