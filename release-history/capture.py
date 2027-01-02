@@ -20,10 +20,11 @@ const demoOptions = [
 ];
 const demoObservations = (prices) => prices.map((price,i)=>({day:demoDay(-i),status:"ok",price,rate:demoRate,rate_at:demoISO(-i)}));
 const demoFlights = demoOptions.map((o,i)=>({id:"mock-"+i,trip:"Example holiday",origin:"LGW",destination:o.segments[0].to,departure:demoDate,flight_number:o.number,airline:o.airline,depart:o.depart,arrive:o.arrive,stops:0,duration:o.duration,bag_fee:30,observations:demoObservations(i?[109,98,112,101]:[94,108,116,124])}));
-const legacy = {legs:{"Outbound":{checked:demoISO(0),count:2,insights:{typical_price_range:[75,155]}},"Return":{checked:demoISO(0),count:1}},flights:{
- "mock-a":{leg:"Outbound",airline:"easyJet",number:"U29001",origin:"LGW",dest:"LCA",depart:demoDate+" 07:10",arrive:demoDate+" 13:45",history:[[demoISO(-3),124],[demoISO(-2),116],[demoISO(-1),108],[demoISO(0),94]]},
- "mock-b":{leg:"Outbound",airline:"Ryanair",number:"FR9002",origin:"LGW",dest:"PFO",depart:demoDate+" 12:20",arrive:demoDate+" 18:55",history:[[demoISO(-3),101],[demoISO(-2),112],[demoISO(-1),98],[demoISO(0),109]]},
- "mock-c":{leg:"Return",airline:"easyJet",number:"U29003",origin:"LCA",dest:"LGW",depart:demoReturn+" 15:10",arrive:demoReturn+" 18:20",history:[[demoISO(-3),132],[demoISO(-2),119],[demoISO(-1),117],[demoISO(0),120]]}
+const demoChecked=demoISO(0);
+const legacy = {legs:{"Outbound":{checked:demoChecked,count:2,insights:{typical_price_range:[75,155]}},"Return":{checked:demoChecked,count:1,insights:{typical_price_range:[80,160]}}},flights:{
+ "mock-a":{leg:"Outbound",airline:"easyJet",number:"U29001",origin:"LGW",dest:"LCA",depart:demoDate+" 07:10",arrive:demoDate+" 13:45",history:[[demoISO(-3),124],[demoISO(-2),116],[demoISO(-1),108],[demoChecked,94]]},
+ "mock-b":{leg:"Outbound",airline:"Ryanair",number:"FR9002",origin:"LGW",dest:"PFO",depart:demoDate+" 12:20",arrive:demoDate+" 18:55",history:[[demoISO(-3),101],[demoISO(-2),112],[demoISO(-1),98],[demoChecked,109]]},
+ "mock-c":{leg:"Return",airline:"easyJet",number:"U29003",origin:"LCA",dest:"LGW",depart:demoReturn+" 15:10",arrive:demoReturn+" 18:20",history:[[demoISO(-3),132],[demoISO(-2),119],[demoISO(-1),117],[demoChecked,120]]}
 }};
 window.fetch=async (url,opt)=>{
  const route=String(url);
@@ -74,7 +75,7 @@ def main():
             png=base64.b64decode(cmd("GET",session+"/moz/screenshot/full"))
             if not png.startswith(b"\x89PNG") or len(png)<10000:raise RuntimeError("Screenshot invalid")
             (OUT/(name+".png")).write_bytes(png)
-            print(name,len(png))
+            print(name,len(png),flush=True)
         try:
             cmd("POST",session+"/window/rect",{"width":1060,"height":1350,"x":0,"y":0})
             for i,(name,ref,path,title,desc) in enumerate(VERSIONS):
@@ -88,7 +89,10 @@ def main():
                 page.write_text(html)
                 cmd("POST",session+"/url",{"url":page.as_uri()})
                 if i<2:
-                    wait(lambda:act("return document.querySelectorAll('article').length>=2"))
+                    try:wait(lambda:act("return document.querySelectorAll('article').length>=2"))
+                    except Exception:
+                        print("Legacy page state:",act("return document.body.innerText.slice(0,600)"),flush=True)
+                        raise
                 else:
                     act("const f=document.getElementById('searchForm'); f.elements.origin.value='LGW'; f.elements.destination.value="+json.dumps("CYPRUS" if i==3 else "LCA")+"; f.elements.departure.value="+("demoDate.split('-').reverse().join('/')" if i==3 else "demoDate")+"; f.elements.trip.value='Example holiday'; f.querySelector('button[type=submit]').click();")
                     wait(lambda:act("return document.querySelectorAll('#results article').length>=1"))
@@ -99,7 +103,7 @@ def main():
                     screenshot("05-current-watchlist")
             readme=["# FlightWatch visual history","","Rendered from the exact saved source versions with offline fictional flight data. No live searches, credentials or personal watchlist details used.",""]
             for name,ref,path,title,desc in VERSIONS:
-                readme.extend([f"## {title}",desc,f"Commit \`{ref}\`.",f"![{title}]({name}.png)",""])
+                readme.extend([f"## {title}",desc,f"Commit `{ref}`.",f"![{title}]({name}.png)",""])
             readme.extend(["## Current watchlist","The tracking and price-history screen from the fourth release.","![Example watchlist](05-current-watchlist.png)",""])
             (OUT/"README.md").write_text("\n".join(readme))
         finally:
