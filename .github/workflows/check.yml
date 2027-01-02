@@ -1,37 +1,66 @@
 name: Check prices
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/check.yml"
+      - "fetch.py"
+      - "index.html"
+      - "tests/**"
   schedule:
-    - cron: "17 6,18 * * *"
+    - cron: "17 6 * * *"
 permissions:
-  contents: write
-  issues: write
-  pages: write
-  id-token: write
-concurrency: check-prices
+  contents: read
+concurrency:
+  group: flightwatch-daily
+  cancel-in-progress: false
 jobs:
   check:
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
+    permissions:
+      contents: write
+      pages: read
     steps:
-      - uses: actions/checkout@v4
-      - run: python3 fetch.py
+      - uses: actions/checkout@v6
+      - name: Run offline tests
+        run: python3 -m unittest discover -s tests
+      - name: Fetch prices
+        run: python3 fetch.py
         env:
           SERPAPI_KEY: ${{ secrets.SERPAPI_KEY }}
-      - name: Alert
-        run: if [ -s alerts.txt ]; then gh issue create --title "Flight price low" --body-file alerts.txt; fi
-        env:
-          GH_TOKEN: ${{ github.token }}
       - name: Save history
         run: |
           git config user.name bot
           git config user.email bot@users.noreply.github.com
           git add data.json
-          git commit -m "prices" || exit 0
-          git push
+          if ! git diff --cached --quiet; then
+            git commit -m "prices"
+            git push
+          fi
+      - name: Flag incomplete checks
+        run: |
+          if [ -s check-status.txt ]; then
+            echo "::warning::Some prices could not be refreshed. See check status."
+          fi
+      - name: Summarise price changes
+        run: if [ -s alerts.txt ]; then echo "A new low was observed; review FlightWatch."; fi
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
       - run: mkdir site && cp index.html data.json site/
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v4
         with:
           path: site
-      - uses: actions/deploy-pages@v4
+  deploy:
+    needs: check
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy dashboard
+        id: deployment
+        uses: actions/deploy-pages@v4

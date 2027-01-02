@@ -3,7 +3,7 @@
 <style>:root{color-scheme:light dark}body{font:16px system-ui;max-width:640px;margin:auto;padding:16px}
 article{border:1px solid #8886;border-radius:10px;padding:12px;margin:10px 0}b.p{font-size:1.5em}
 button,input{font:inherit}input{width:5em}small{opacity:.75}svg{width:100%;height:50px}</style>
-<h1>Cyprus flights</h1><p><small>Direct only. Fares are from Google Flights: always confirm on the airline's site. Cabin bag sizes are not yet verified. Bag fees are what you type in.</small></p>
+<h1>FlightWatch</h1><p><small>Direct only. Fares are from Google Flights: always confirm on the airline's site. Bag fees are estimates you enter manually. Unusually high quotes are flagged, not treated as reliable prices.</small></p>
 <label><input type="checkbox" id="only" style="width:auto"> Favourites only</label><main id="m">Loading…</main>
 <script>
 const INFO={"Ryanair":["Small bag 40×30×20 cm","ryanair.com"],"Jet2":["10 kg cabin case 56×45×25 cm","jet2.com"],
@@ -16,22 +16,30 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
 function draw(){
  let h="";
  for(const [leg,info] of Object.entries(data.legs)){
-  h+=`<h2>${esc(leg)}</h2><small>Last checked ${new Date(info.checked).toLocaleString()}</small>`;
-  const range=info.insights.typical_price_range;
+  const checked=info.checked?new Date(info.checked):null;
+  const oldCheck=!checked||Date.now()-checked.getTime()>36*60*60*1000;
+  h+=`<h2>${esc(leg)}</h2><small>${checked?`Last successful check ${checked.toLocaleString()}`:"Not yet checked"}</small>`;
+  if(info.error||oldCheck)h+='<p><strong>Prices may be stale. Confirm on the airline website.</strong></p>';
+  const range=info.insights?.typical_price_range;
   if(range)h+=`<br><small>Google's typical range for this search: £${range[0]}–£${range[1]}</small>`;
-  if(!info.count)h+="<p>No direct flights listed for this date at the last check.</p>";
+  if(checked&&info.count===0&&!info.error)h+="<p>No direct flights returned at the last successful check. This does not prove that no flights exist.</p>";
   for(const [k,f] of Object.entries(data.flights)){
    if(f.leg!==leg||(only.checked&&!favs.includes(k)))continue;
-   const p=f.history.map(x=>x[1]),now=p.at(-1),lo=Math.min(...p),hi=Math.max(...p);
+   const raw=f.history||[], usable=f.usable_history||raw.filter(x=>x[1]>0&&x[1]<2000);
+   const p=usable.map(x=>x[1]),now=p.at(-1),lo=Math.min(...p),hi=Math.max(...p);
+   const latest=raw.at(-1), latestSuspect=latest&&!usable.some(x=>x[0]===latest[0]&&x[1]===latest[1]);
    const name=Object.keys(INFO).find(n=>(f.airline||"").includes(n)),i=INFO[name]||["Check with airline",""];
-   const fee=fees[f.airline],stale=f.history.at(-1)[0]!==info.checked;
+   const fee=fees[f.airline],stale=oldCheck||!!info.error||latest?.[0]!==info.checked;
+   const todayPrice=!stale&&!latestSuspect&&Number.isFinite(now);
+   const distinctDays=new Set(usable.map(x=>x[0].slice(0,10))).size;
    const pts=p.map((v,n)=>`${n/Math.max(p.length-1,1)*300},${45-(v-lo)/(hi-lo||1)*40}`).join(" ");
    h+=`<article><button data-fav="${esc(k)}">${favs.includes(k)?"★":"☆"}</button> <strong>${esc(f.airline)} ${esc(f.number)}</strong><br>
    ${esc(f.origin)} ${esc(f.depart.slice(11))} → ${esc(f.dest)} ${esc(f.arrive.slice(11))}<br>
-   <b class="p">£${now}</b> without hold bag ${stale?"(not seen at last check)":""}<br>
-   With 20 kg bag: ${fee!=null?"about £"+(now+fee):"add the fee below"}<br>
+   ${latestSuspect?`<strong>Unusual quote £${esc(latest[1])} — verify directly.</strong><br>`:""}
+   ${Number.isFinite(now)?`<b class="p">£${now}</b> ${todayPrice?"latest fare without hold bag":"last usable fare (not current)"}<br>`:"No usable fare yet.<br>"}
+   With 20 kg bag: ${todayPrice&&fee!=null?"about £"+(now+fee):todayPrice?"add the fee below":"confirm current fare first"}<br>
    Bag fee £<input type="number" min="0" data-fee="${esc(f.airline)}" value="${fee??""}"><br>
-   <small>${i[0]}</small><br><small>Lowest seen £${lo}, highest £${hi}, ${p.length} checks${p.length>=14&&now<=lo*1.05?" · <b>Near the lowest seen</b>":""}</small>
+   <small>${i[0]}</small><br><small>${p.length?`Usable range £${lo}–£${hi}, ${distinctDays} days`:"No usable price history"}${todayPrice&&distinctDays>=14&&now<=lo*1.05?" · <b>Near the lowest seen</b>":""}</small>
    <svg viewBox="0 0 300 50" preserveAspectRatio="none"><polyline points="${pts}" fill="none" stroke="currentColor"/></svg>
    ${i[1]?`<a href="https://www.${i[1]}" target="_blank">Check on airline site</a>`:""}</article>`;
   }
