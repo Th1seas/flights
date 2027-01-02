@@ -1,0 +1,80 @@
+import { HTML } from "./dashboard.mjs";
+const MAX_ACTIVE_SEARCHES=6;
+const MAX_ACTIVE_FLIGHTS=30;
+const headers={"Cache-Control":"no-store","X-Content-Type-Options":"nosniff","Referrer-Policy":"no-referrer","X-Frame-Options":"DENY",
+  "Content-Security-Policy":"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"};
+const response=(body,status=200,type="application/json; charset=utf-8")=>new Response(type.startsWith("application/json")?JSON.stringify(body):body,{status,headers:{...headers,"Content-Type":type}});
+const error=(message,status=400)=>response({error:message},status);
+const day=()=>new Date().toISOString().slice(0,10);
+function normalize(input) {
+  const num=v=>v===""||v==null?null:Number(v);
+  const airport=v=>String(v||"").trim().toUpperCase();
+  const result={trip:String(input.trip||"").trim(),origin:airport(input.origin),destination:airport(input.destination),
+    departure:String(input.departure||""),flight_number:String(input.flight_number||"").toUpperCase().replace(/\s/g,""),
+    target:num(input.target),bag_fee:num(input.bag_fee)};
+  if(!result.trip||result.trip.length>60)throw Error("Enter a trip name (up to 60 characters).");
+  if(!/^[A-Z]{3}$/.test(result.origin)||!/^[A-Z]{3}$/.test(result.destination)||result.origin===result.destination)throw Error("Enter two different three-letter airport codes.");
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(result.departure)||!Number.isFinite(Date.parse(result.departure))||new Date(result.departure).toISOString().slice(0,10)!==result.departure||result.departure<day())throw Error("Choose a valid future departure date.");
+  if(!/^[A-Z0-9]{2,3}[0-9]{1,5}[A-Z]?$/.test(result.flight_number))throw Error("Enter a flight number, e.g. XX123.");
+  for(const name of ["target","bag_fee"])if(result[name]!==null&&(!Number.isInteger(result[name])||result[name]<0||result[name]>10000||(name==="target"&&result[name]===0)))throw Error("Enter a whole-pound positive target and non-negative bag fee.");
+  return result;
+}
+async function allow(env,ctx){
+  if(!ctx.access||!env.ALLOWED_EMAILS)return false;
+  const identity=await ctx.access.getIdentity();
+  const allowed=env.ALLOWED_EMAILS.toLowerCase().split(",").map(x=>x.trim()).filter(Boolean);
+  return !!identity?.email&&allowed.includes(identity.email.toLowerCase());
+}
+async function list(env){
+  const flights=(await env.DB.prepare("SELECT * FROM flights WHERE active=1 AND departure>=? ORDER BY trip,departure,id").bind(day()).all()).results;
+  const rows=(await env.DB.prepare("SELECT o.* FROM observations o JOIN flights f ON o.flight_id=f.id WHERE f.active=1 AND f.departure>=? ORDER BY o.checked_at DESC").bind(day()).all()).results;
+  const byId={};
+  for(const row of rows)(byId[row.flight_id]??=[]).push(row);
+  return flights.map(f=>({...f,observations:byId[f.id]||[]}));
+}
+async function add(env,f){
+  const existing=await env.DB.prepare("SELECT id,active FROM flights WHERE origin=? AND destination=? AND departure=? AND flight_number=?").bind(f.origin,f.destination,f.departure,f.flight_number).first();
+  if(existing?.active)return error("This exact flight is already tracked.",409);
+  const id=existing?.id||crypto.randomUUID();
+  // One conditional statement: prevent concurrent additions exceeding free daily limit.
+  const result=await env.DB.prepare(`INSERT INTO flights(id,trip,origin,destination,departure,flight_number,target,bag_fee,active,created_at)
+  SELECT ?,?,?,?,?,?,?,?,1,? WHERE
+    (SELECT COUNT(*) FROM flights WHERE active=1 AND departure>=?) < ?
+    AND ((SELECT COUNT(*) FROM (SELECT DISTINCT origin,destination,departure FROM flights WHERE active=1 AND departure>=?)) < ?
+      OR EXISTS(SELECT 1 FROM flights WHERE active=1 AND origin=? AND destination=? AND departure=?))
+  ON CONFLICT(origin,destination,departure,flight_number) DO UPDATE SET active=1,trip=excluded.trip,target=excluded.target,bag_fee=excluded.bag_fee`)
+  .bind(id,f.trip,f.origin,f.destination,f.departure,f.flight_number,f.target,f.bag_fee,new Date().toISOString(),day(),MAX_ACTIVE_FLIGHTS,day(),MAX_ACTIVE_SEARCHES,f.origin,f.destination,f.departure).run();
+  if(!result.meta.changes)return error("Free daily allowance: six different route/date searches and up to 30 flights. Archive an unused flight first.",409);
+  return response({id},201);
+}
+async function body(request){
+  if(!request.headers.get("Content-Type")?.toLowerCase().startsWith("application/json"))throw Error("Expected JSON.");
+  const text=await request.text();if(text.length>4096)throw Error("Request too large.");
+  return JSON.parse(text);
+}
+export default {
+  async fetch(request,env,ctx){
+    try{
+      if(!await allow(env,ctx))return response("Private FlightWatch: sign-in required.",403,"text/plain; charset=utf-8");
+      const url=new URL(request.url),method=request.method;
+      if(!["GET","HEAD"].includes(method)&&request.headers.get("Origin")!==url.origin)return error("Same-origin request required.",403);
+      if(method==="GET"&&url.pathname==="/")return response(HTML,200,"text/html; charset=utf-8");
+      if(method==="GET"&&url.pathname==="/api/flights")return response({flights:await list(env)});
+      if(method==="POST"&&url.pathname==="/api/flights"){let f;try{f=normalize(await body(request))}catch(e){return error(e.message)}return await add(env,f);}
+      const match=url.pathname.match(/^\/api\/flights\/([a-f0-9-]{36})$/);
+      if(match&&method==="DELETE"){
+        const r=await env.DB.prepare("UPDATE flights SET active=0 WHERE id=? AND active=1").bind(match[1]).run();
+        return r.meta.changes?response({archived:true}):error("Flight not found.",404);
+      }
+      if(match&&method==="PATCH"){
+        const f=await env.DB.prepare("SELECT * FROM flights WHERE id=? AND active=1").bind(match[1]).first();
+        if(!f)return error("Flight not found.",404);
+        let b;try{const input=await body(request);b=normalize({...f,trip:input.trip??f.trip,target:input.target,bag_fee:input.bag_fee})}catch(e){return error(e.message)}
+        await env.DB.prepare("UPDATE flights SET trip=?,target=?,bag_fee=? WHERE id=?").bind(b.trip,b.target,b.bag_fee,match[1]).run();
+        return response({updated:true});
+      }
+      return error("Not found",404);
+    }catch{return error("Could not load FlightWatch. Please retry.",503);}
+  }
+};
+export { normalize };
