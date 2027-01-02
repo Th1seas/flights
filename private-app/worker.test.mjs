@@ -326,3 +326,21 @@ test("BA reward estimates use both segments, 2027 peak dates and cabin-specific 
  assert.ok(estimateAvios({...o,segments:[{...o.segments[0],to:"XYZ"}]},194).reason);
  assert.equal(estimateAvios({number:"FR123",segments:[{number:"FR123",from:"NCL",to:"PFO"}]},194),null);
 });
+
+test("Avios flags highlight 1.5p and 2p thresholds without overstating uncertain pricing",async()=>{
+ const {estimateAvios}=await import("./dashboard.mjs");
+ const o={number:"BA123",segments:[{from:"LHR",to:"LCA",number:"BA123",depart:"2027-06-17"}]};
+ assert.equal(estimateAvios(o,227.5).economy.value_flag,"standout");
+ assert.equal(estimateAvios(o,302.5).economy.value_flag,"excellent");
+ assert.equal(estimateAvios(o,200).economy.value_flag,null);
+ assert.equal(estimateAvios(o,227.5).business.standout_min_gbp,421.25);
+ const unknown={...o,segments:[{...o.segments[0],depart:"2028-06-17"}]};
+ assert.equal(estimateAvios(unknown,227.5).economy.value_flag,"possible_standout");
+ assert.equal(estimateAvios(o).economy.value_flag,undefined);
+ const vm=await import("node:vm"),{HTML}=await import("./dashboard.mjs"),el={},context={document:{getElementById(id){return el[id]??={}}},fetch:()=>new Promise(()=>{})};
+ vm.runInNewContext(HTML.match(/<script>([\s\S]*?)<\/script>/)[1],context);
+ const render=vm.runInNewContext("aviosPrice",context);
+ assert.match(render({...o,price:227.5}),/Standout value · 1.5p\+/);
+ assert.match(render({...o,price:302.5}),/Excellent value · 2p\+/);
+ assert.doesNotMatch(render({...o,price:200}),/Standout value · 1.5p\+/);
+});
