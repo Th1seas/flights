@@ -183,19 +183,11 @@ def smoke(subdomain):
     print("Daily service verified without consuming any search.")
     from daily_worker import publish_quote
     if not publish_quote(): print("No current quote in rate file.")
-    # One real discovery query (subsequent repeats use our daily cache).
-    sample = {"origin":"LHR","destination":"LCA","departure":(dt.datetime.now(dt.timezone.utc).date()+dt.timedelta(days=60)).isoformat()}
-    status, _, reply = http(origin+"/api/search","POST",json.dumps(sample).encode(),{"Cookie":cookie,"Origin":origin,"Content-Type":"application/json"})
-    if status == 429:
-        print("Discovery smoke skipped: free search allowance reserved for daily tracking.")
-    elif status != 200:
-        sys.exit("Live discovery smoke returned HTTP "+str(status))
-    else:
-        response=json.loads(reply)
-        if not isinstance(response.get("options"),list):
-            sys.exit("Discovery result format could not be verified.")
-        print("Live flight finder returned "+str(len(response["options"]))+" options.")
-        print("Revolut rate "+("verified" if response.get("rate") else "unavailable from source")+".")
+    # Free account lookup verifies the new meter without spending flight credits.
+    status, _, reply = http(origin+"/api/usage",headers={"Cookie":cookie})
+    if status != 200 or not isinstance(json.loads(reply).get("used"),int):
+        sys.exit("Protected account usage meter verification failed.")
+    print("Authenticated account meter verified without consuming flight searches.")
     print("Dashboard ready.")
 
 

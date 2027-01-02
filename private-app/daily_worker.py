@@ -51,14 +51,17 @@ if __name__ == "__main__":
                 raise RuntimeError("Private daily service not ready.")
             print("Private daily service authorization verified; no search requested.")
         else:
-            checked=searches=issues=0
-            for _ in range(7):
+            checked=searches=issues=charged=0
+            charge_known=True
+            for _ in range(31):
                 result=call()
                 checked+=int(result.get("checked",0))
                 searches+=int(result.get("searches",0))
                 issues+=bool(result.get("issue"))
+                if result.get("searches",0) and result.get("charged") is None:charge_known=False
+                if isinstance(result.get("charged"),int):charged+=result["charged"]
                 if result.get("done"):break
-            print(json.dumps({"flights_checked":checked,"searches":searches,"groups_with_issues":issues}))
+            print(json.dumps({"flights_checked":checked,"searches":searches,"groups_with_issues":issues,"provider_charged":charged if charge_known and not issues else None}))
             if issues:print("::warning::Some watched flights could not be refreshed.")
     except RuntimeError as err:
         sys.exit(str(err))
