@@ -314,3 +314,15 @@ test("pair guidance compares only joint same-day observations and labels missing
  const s=fn(out,back);assert.equal(s.base,190);assert.equal(s.total,230);assert.equal(s.low,190);assert.equal(s.change,-40);assert.match(s.guidance,/observed low/);
  assert.equal(fn(out,{...back,observations:[{status:"review",day:date,price:9951},...back.observations.slice(1)]}).base,null);
 });
+
+
+test("BA reward estimates use both segments, 2027 peak dates and cabin-specific comparisons",async()=>{
+ const {estimateAvios}=await import("./dashboard.mjs");
+ const o={number:"BA100+BA200",segments:[{from:"NCL",to:"LHR",number:"BA100",depart:"2027-06-18",airline:"British Airways"},{from:"LHR",to:"LCA",number:"BA200",depart:"2027-06-18",airline:"British Airways"}]};
+ let e=estimateAvios(o,194);assert.equal(e.economy.points_min,27500);assert.equal(e.economy.points_max,27500);assert.equal(e.economy.estimated_cash_gbp,5);assert.equal(e.business.points_min,48000);assert.equal(e.business.estimated_cash_gbp,40);assert.equal(e.economy.value_min_pence,.69);assert.equal(e.economy.recommendation,"Prefer cash");assert.equal(e.business.break_even_min_gbp,520);assert.equal(e.business.value_min_pence,undefined);
+ e=estimateAvios({...o,segments:o.segments.map(s=>({...s,depart:"2027-06-17"}))},400);assert.equal(e.economy.points_min,25000);assert.equal(e.business.points_min,43250);assert.equal(e.economy.recommendation,"Consider Avios");
+ e=estimateAvios({...o,segments:o.segments.map(s=>({...s,depart:"2030-07-01"}))});assert.equal(e.economy.points_min,25000);assert.equal(e.economy.points_max,27500);assert.equal(e.economy.recommendation,undefined);
+ assert.ok(estimateAvios({...o,segments:[{...o.segments[0],airline:"American Airlines"}]},194).reason);
+ assert.ok(estimateAvios({...o,segments:[{...o.segments[0],to:"XYZ"}]},194).reason);
+ assert.equal(estimateAvios({number:"FR123",segments:[{number:"FR123",from:"NCL",to:"PFO"}]},194),null);
+});
