@@ -222,5 +222,19 @@ test("booking links go directly to airline domains, with no third-party redirect
  const ryanair=new URL(fn(flight).url);assert.equal(ryanair.hostname,"www.ryanair.com");assert.equal(ryanair.searchParams.get("dateOut"),"2030-07-01");assert.equal(ryanair.searchParams.get("destinationIata"),"PFO");
  const ba=new URL(fn({...flight,number:"BA123",stops:1,segments:[{from:"NCL",to:"LHR"},{from:"LHR",to:"LCA"}]}).url);assert.equal(ba.hostname,"www.britishairways.com");assert.equal(ba.pathname,"/travel/book/public/en_gb/flightList");assert.equal(ba.searchParams.get("onds"),"NCL-LCA_2030-07-01");assert.equal(ba.searchParams.get("ad"),"1");
  const wizz=new URL(fn({...flight,number:"W6123"}).url);assert.equal(wizz.hostname,"www.wizzair.com");assert.match(wizz.pathname,/NCL\/PFO\/2030-07-01/);
- assert.equal(new URL(fn({...flight,number:"LS123"}).url).hostname,"www.jet2.com");assert.equal(fn({...flight,number:"XX123"}).url,null);
+ const jet2=new URL(fn({...flight,number:"LS123"}).url);assert.equal(jet2.hostname,"app.jet2.com");assert.match(jet2.pathname,/newcastle\/paphos/);assert.equal(jet2.searchParams.get("from"),"2030-07-01");assert.equal(fn({...flight,number:"XX123"}).url,null);
+ const tui=new URL(fn({...flight,number:"BY123"}).url);assert.equal(tui.hostname,"www.tui.co.uk");assert.equal(tui.pathname,"/flight/search");assert.equal(tui.searchParams.get("flyingFrom[]"),"NCL");assert.equal(tui.searchParams.get("flyingTo[]"),"PFO");assert.equal(tui.searchParams.get("depDate"),"2030-07-01");assert.equal(tui.searchParams.get("adults"),"1");assert.equal(tui.searchParams.get("isOneWay"),"true");
+ const tuireturn=new URL(fn({...flight,number:"TOM123",segments:[{from:"PFO",to:"NCL"}]}).url);assert.equal(tuireturn.searchParams.get("flyingFrom[]"),"PFO");assert.equal(tuireturn.searchParams.get("flyingTo[]"),"NCL");
+});
+
+test("£10k provider placeholders remain trackable, never treated as a fare",async()=>{
+ const {env,db,req}=setup(),day=new Date().toISOString().slice(0,10),r={origin:"NCL",destination:"PFO",departure:"2030-07-01"};
+ const result={best_flights:[{price:10000,total_duration:240,flights:[segment("NCL","PFO","BY123","2030-07-01 09:00","2030-07-01 13:00")]},{price:120,total_duration:240,flights:[segment("NCL","PFO","XX123","2030-07-01 09:00","2030-07-01 13:00")]}]};
+ const options=parseOptions(result,r);assert.equal(options[0].price,120);assert.equal(options[1].price,null);assert.equal(options[1].price_issue,"Unreliable provider quote");
+ for(const mode of ["best","cheap","fast"])assert.equal(rankOptions(options,mode)[0].number,"XX123");
+ const stale={...options[1],price:10000};delete stale.price_issue;
+ db.prepare("INSERT INTO search_cache(search_key,day,checked_at,status,results) VALUES (?,?,?,?,?)").run("NCL|PFO|2030-07-01",day,new Date().toISOString(),"ok",JSON.stringify([stale]));
+ const cached=await (await req("/api/search","POST",r)).json();assert.equal(cached.options[0].price,null);
+ const favorite=await req("/api/favourites","POST",{...r,number:"BY123",trip:"Test"});assert.equal(favorite.status,201);
+ const tracked=(await (await req("/api/flights")).json()).flights[0];assert.equal(tracked.observations[0].price,null);assert.equal(tracked.observations[0].status,"review");
 });

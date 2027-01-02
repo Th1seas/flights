@@ -86,7 +86,7 @@ def main():
               const b=opts?.body?JSON.parse(opts.body):null;calls.push({path,body:b});
               if(path==="/api/usage")return Response.json({used:15,plan_limit:250,remaining:235,manual_remaining:100,tracking_reserve:85});
               if(path==="/api/flights")return Response.json({flights:[]});
-              if(path==="/api/search"){const inbound=b.leg==="inbound",number=inbound?"FR456":"FR123";return Response.json({options:[{number,airline:"Ryanair",depart:b.departure+" 09:00",arrive:b.departure+" 13:00",duration:240,stops:0,price:90,segments:[{from:inbound?"PFO":"NCL",to:inbound?"NCL":"PFO",number}]}],rate:1.2,cached:false});}
+              if(path==="/api/search"){const inbound=b.leg==="inbound",number=inbound?"FR456":"FR123";return Response.json({options:[{number,airline:"Ryanair",depart:b.departure+" 09:00",arrive:b.departure+" 13:00",duration:240,stops:0,price:90,segments:[{from:inbound?"PFO":"NCL",to:inbound?"NCL":"PFO",number}]},...(!inbound?[{number:"BY123",airline:"TUI",depart:b.departure+" 08:00",arrive:b.departure+" 12:00",duration:240,stops:0,price:null,price_issue:"Unreliable provider quote",segments:[{from:"NCL",to:"PFO",number:"BY123"}]}]:[])],rate:1.2,cached:false});}
               if(path==="/api/favourites")return Response.json({id:"test"});
               throw Error("Unexpected route");
             };
@@ -97,7 +97,7 @@ def main():
               check(!calls.some(c=>c.path==="/api/search"),"Unexpected automatic request");
               const dayButton=document.querySelector("[data-depart='2030-07-01']");check(dayButton,"Nearby-date buttons: "+document.querySelector("#searchError").textContent);dayButton.click();await new Promise(r=>setTimeout(r,150));
               check(calls.filter(c=>c.path==="/api/search").length===1,"Date search");
-              const card=document.querySelector("#results article");check(card&&card.innerText.includes("NCL → PFO"),"Result airport");
+              const tui=[...document.querySelectorAll("#results article")].find(x=>x.innerText.includes("BY123"));check(tui?.innerText.toLowerCase().includes("price unavailable")&&!tui.innerText.includes("£10,000"),"Invalid TUI fare display");const tuiLink=new URL(tui.querySelector(".actions a").href);check(tuiLink.hostname==="www.tui.co.uk"&&tuiLink.searchParams.get("depDate")==="2030-07-01"&&tuiLink.searchParams.get("flyingTo[]")==="PFO","TUI prefilled link");const card=document.querySelector("#results article");check(card&&card.innerText.includes("NCL → PFO"),"Result airport");
               const directLink=card.querySelector(".actions a");check(directLink&&new URL(directLink.href).hostname==="www.ryanair.com"&&new URL(directLink.href).searchParams.get("dateOut")==="2030-07-01","Official airline booking link");
               check(![...card.querySelectorAll(".actions a")].some(a=>/google|skyscanner/.test(a.href)),"Third-party booking link");
               const picker=card.querySelector("[data-bag-choice]");picker.value="Plus · 20kg checked";picker.dispatchEvent(new Event("input",{bubbles:true}));

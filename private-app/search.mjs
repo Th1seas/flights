@@ -20,6 +20,9 @@ export function route(input){
 }
 const flightNo=s=>String(s||"").toUpperCase().replace(/\s/g,"");
 const safeText=(s,max=100)=>String(s||"").slice(0,max);
+const validPrice=p=>Number.isFinite(p)&&p>0&&p<10000;
+const sanitizeOption=o=>o.price!=null&&!validPrice(o.price)?{...o,price:null,price_issue:"Unreliable provider quote"}:o;
+const effectivePrice=o=>validPrice(o.price)?o.price:Infinity;
 export function parseOptions(result,r){
   const found=new Map();
   let search_url=null;try{const u=new URL(result.search_metadata?.google_flights_url);if(u.protocol==="https:"&&u.hostname==="www.google.com"&&u.pathname.startsWith("/travel/flights"))search_url=u.href;}catch{}
@@ -32,19 +35,19 @@ export function parseOptions(result,r){
     if(!airports(r.origin).includes(segments[0].from)||!airports(r.destination).includes(segments.at(-1).to)||!segments[0].depart.startsWith(r.departure))continue;
     if(segments.some((s,i)=>i>0&&segments[i-1].to!==s.from))continue; // do not silently offer airport transfers as normal connections
     const number=segments.map(s=>s.number).join("+");
-    const option={number,airline:[...new Set(segments.map(s=>s.airline).filter(Boolean))].join(" / "),depart:segments[0].depart,arrive:segments.at(-1).arrive,duration:Math.round(item.total_duration),stops:segments.length-1,price:Math.round(item.price),segments,...(search_url?{search_url}:{})};
+    const option=sanitizeOption({number,airline:[...new Set(segments.map(s=>s.airline).filter(Boolean))].join(" / "),depart:segments[0].depart,arrive:segments.at(-1).arrive,duration:Math.round(item.total_duration),stops:segments.length-1,price:Math.round(item.price),segments,...(search_url?{search_url}:{})});
     // Keep exact itinerary and lowest quoted fare for that itinerary.
-    const identity=[segments[0].from,segments.at(-1).to,number].join("|");const prev=found.get(identity);if(!prev||option.price<prev.price)found.set(identity,option);
+    const identity=[segments[0].from,segments.at(-1).to,number].join("|");const prev=found.get(identity);if(!prev||effectivePrice(option)<effectivePrice(prev))found.set(identity,option);
   }
-  return [...found.values()].sort((a,b)=>a.price-b.price).slice(0,MAX_OPTIONS);
+  return [...found.values()].sort((a,b)=>effectivePrice(a)-effectivePrice(b)||a.duration-b.duration).slice(0,MAX_OPTIONS);
 }
 export function rankOptions(options,mode="best"){
   const candidates=[...options];
   // Transparent trade-off: extra £12 equivalent per flight hour and £45 per stop.
-  const score=o=>o.price+o.duration*0.2+o.stops*45+(o.price>=2000?10000:0);
-  const tie=(a,b)=>a.price-b.price||a.duration-b.duration||a.number.localeCompare(b.number);
+  const score=o=>effectivePrice(o)+o.duration*0.2+o.stops*45+(o.price>=2000?10000:0);
+  const tie=(a,b)=>effectivePrice(a)-effectivePrice(b)||a.duration-b.duration||a.number.localeCompare(b.number);
   const paphos=o=>o.segments[0].from==="PFO"||o.segments.at(-1).to==="PFO"?1:0;
-  return candidates.sort((a,b)=>mode==="cheap"?tie(a,b):mode==="fast"?a.duration-b.duration||a.stops-b.stops||tie(a,b):((a.stops===0?0:1)-(b.stops===0?0:1))||(score(a)+8*paphos(a))-(score(b)+8*paphos(b))||a.stops-b.stops||tie(a,b));
+  return candidates.sort((a,b)=>Number(!validPrice(a.price))-Number(!validPrice(b.price))||(mode==="cheap"?tie(a,b):mode==="fast"?a.duration-b.duration||a.stops-b.stops||tie(a,b):((a.stops===0?0:1)-(b.stops===0?0:1))||(score(a)+50*paphos(a))-(score(b)+50*paphos(b))||a.stops-b.stops||tie(a,b)));
 }
 export function parseRate(html){
   const marker=html.toLowerCase().indexOf("our current rate");
@@ -102,7 +105,7 @@ async function reserveForTracked(env,r,day,renewal){
   return Math.max(0,reserve);
 }
 function decodeCache(row){
-  return row?{...row,options:JSON.parse(row.results||"[]"),cached:true}:null;
+  return row?{...row,options:JSON.parse(row.results||"[]").map(sanitizeOption),cached:true}:null;
 }
 async function cacheKey(env,key,day=today()){
   return decodeCache(await env.DB.prepare("SELECT day,checked_at,status,results,rate,rate_at FROM search_cache WHERE search_key=? AND day=?").bind(key,day).first());
@@ -129,14 +132,14 @@ export async function calendarSearch(env,input){
   if(r.origin==="CYPRUS"||r.destination==="CYPRUS")throw new SearchError("Use the date buttons for combined Cyprus searches, or select a specific airport for price previews.");
   const shift=n=>new Date(Date.parse(r.departure)+n*86400000).toISOString().slice(0,10);
   const start=shift(-1)<day?day:shift(-1),end=shift(1),key="calendar|"+routeKey(r);
-  let existing=await cacheKey(env,key,day);if(existing)return {...existing,prices:existing.options};
+  let existing=await cacheKey(env,key,day);if(existing)return {...existing,prices:existing.options.filter(x=>validPrice(x.price))};
   const owner=await claimLock(env);
   try{
-    existing=await cacheKey(env,key,day);if(existing)return {...existing,prices:existing.options};
+    existing=await cacheKey(env,key,day);if(existing)return {...existing,prices:existing.options.filter(x=>validPrice(x.price))};
     const info=await provider(env,"account.json");if(availableBudget(info)<=await reserveForTracked(env,null,day,info.plan_renewal_date))throw new SearchError("Free allowance reserved for daily tracking.",429);
     const result=await provider(env,"search.json",{engine:"google_flights_calendar",departure_id:r.origin,arrival_id:r.destination,type:2,date_range_start:start,date_range_end:end,currency:"GBP",gl:"uk",hl:"en",stops:0});
     if(result.error&&!Array.isArray(result.prices))throw new SearchError("Calendar prices are unavailable.",502);
-    const prices=(Array.isArray(result.prices)?result.prices:[]).filter(x=>typeof x.outbound_date==="string"&&x.outbound_date>=start&&x.outbound_date<=end&&Number.isFinite(x.price)&&x.price>0).map(x=>({date:x.outbound_date,price:Math.round(x.price)}));
+    const prices=(Array.isArray(result.prices)?result.prices:[]).filter(x=>typeof x.outbound_date==="string"&&x.outbound_date>=start&&x.outbound_date<=end&&validPrice(x.price)).map(x=>({date:x.outbound_date,price:Math.round(x.price)}));
     const exchange=await fx(env,day),checked_at=stamp();
     await env.DB.prepare("INSERT INTO search_cache(search_key,day,checked_at,status,results,rate,rate_at) VALUES (?,?,?,?,?,?,?)").bind(key,day,checked_at,"ok",JSON.stringify(prices),exchange.rate,exchange.checked_at).run();
     return {prices,checked_at,rate:exchange.rate,cached:false};
@@ -167,13 +170,13 @@ export async function search(env,input,{interactive=true}={}){
 }
 export async function record(env,f,cache,option){
   const price=option?.price??null;
-  let status=price==null?"not_returned":"ok";
+  let status=option?.price_issue?"review":price==null?"not_returned":"ok";
   if(price!=null){
     const past=(await env.DB.prepare("SELECT price FROM observations WHERE flight_id=? AND status='ok' ORDER BY checked_at DESC LIMIT 14").bind(f.id).all()).results.map(x=>x.price).sort((a,b)=>a-b);
     const mid=Math.floor(past.length/2),median=past.length?(past.length%2?past[mid]:(past[mid-1]+past[mid])/2):0;
     if(price>=2000||(median>0&&price>5*median&&price-median>300))status="review";
   }
-  await env.DB.prepare("INSERT OR IGNORE INTO observations(flight_id,checked_at,day,status,price,detail) VALUES (?,?,?,?,?,?)").bind(f.id,cache.checked_at,cache.day,status,price,null).run();
+  await env.DB.prepare("INSERT OR IGNORE INTO observations(flight_id,checked_at,day,status,price,detail) VALUES (?,?,?,?,?,?)").bind(f.id,cache.checked_at,cache.day,status,price,option?.price_issue??null).run();
   if(price!=null&&cache.rate!=null)await env.DB.prepare("INSERT OR IGNORE INTO observation_fx(flight_id,day,rate,rate_at) VALUES (?,?,?,?)").bind(f.id,cache.day,cache.rate,cache.rate_at).run();
   if(option)await env.DB.prepare("INSERT INTO flight_metadata(flight_id,airline,depart,arrive,duration,stops,segments) VALUES (?,?,?,?,?,?,?) ON CONFLICT(flight_id) DO UPDATE SET airline=excluded.airline,depart=excluded.depart,arrive=excluded.arrive,duration=excluded.duration,stops=excluded.stops,segments=excluded.segments").bind(f.id,option.airline,option.depart,option.arrive,option.duration,option.stops,JSON.stringify(option.segments)).run();
   return status;
