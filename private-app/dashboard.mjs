@@ -87,7 +87,7 @@ function state(f){
  const low=good.length?good.reduce((a,b)=>a.price<=b.price?a:b):null;
  let label="Verify",reason="No check today yet.",style="verify";
  if(latest&&latest.day===today&&latest.status==="not_returned")reason="Not returned by Google Flights; check the airline.";
- else if(latest&&latest.day===today&&latest.status==="review")reason=latest.price==null?"No reliable fare from Google Flights; check the airline directly.":"Unusual price; confirm directly.";
+ else if(latest&&latest.day===today&&latest.status==="review")reason=(/^(BY|TOM)[0-9]/i.test(f.flight_number||"")&&f.departure>="2027-05-01"&&(latest.price==null||latest.price>=9000))?"TUI migrated its booking system; verify the fare on TUI fly.":latest.price==null?"No reliable fare from Google Flights; check the airline directly.":"Unusual price; confirm directly.";
  else if(latest&&latest.day===today&&latest.status==="budget")reason="Free search limit reached.";
  else if(latest&&latest.day===today&&latest.status==="error")reason="Search failed; previous prices may be stale.";
  else if(current){
@@ -167,6 +167,10 @@ function booking(o){
   return {url:"https://www.wizzair.com/en-gb/booking/select-flight/"+encodeURIComponent(from)+"/"+encodeURIComponent(to)+"/"+encodeURIComponent(when)+"/null/1/0/0/null",label:"Wizz Air · route & date"};
  }
  if(!o.stops&&(code==="BY"||/^TOM[0-9]/.test(o.number)||/^TUI Airways$/i.test(o.airline||""))&&/^[A-Z]{3}$/.test(from)&&/^[A-Z]{3}$/.test(to)&&/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(when)){
+  if(when>="2027-05-01"){
+   const params=new URLSearchParams({search:"true",language:"en",origin:from,destination:to,begin:when,adults:"1",children:"0",childAge:"",choiceSearch:"true",searchType:"pricegrid",nearByAirports:"true",currency:"false",isOneWay:"true"});
+   return {url:"https://www.tuifly.com/en/booking/select/?"+params.toString(),label:"TUI fly · route & date"};
+  }
   const params=new URLSearchParams({"flyingFrom[]":from,"flyingTo[]":to,depDate:when,adults:"1",children:"0",childAge:"",choiceSearch:"true",searchType:"pricegrid",nearByAirports:"false",currency:"false",isOneWay:"true"});
   return {url:"https://www.tui.co.uk/flight/search?"+params.toString(),label:"TUI · route & date"};
  }
@@ -217,7 +221,7 @@ function drawSearch(){
    for(const o of visible){
      const tracked=flights.some(f=>f.origin===o.segments[0].from&&f.destination===o.segments.at(-1).to&&f.departure===r.departure&&f.flight_number===o.number);
      const identity=flightIdentity(o);const arrivalDay=date(o.arrive)!==r.departure?" ("+esc(displayDate(o.arrive))+")":"";
-     html+="<article><div class='top'><div><h3>"+esc(o.airline||o.number)+"</h3><small>"+esc(o.number)+" · "+esc(o.segments[0].from)+" → "+esc(o.segments.at(-1).to)+"</small>"+aviosFlag(o)+"</div><span class='tag'>"+(o.stops===0?"Direct":o.stops+" stop"+(o.stops===1?"":"s"))+"</span></div><p class='flight-details'><strong>"+esc(clock(o.depart))+" → "+esc(clock(o.arrive))+"</strong>"+arrivalDay+" · "+mins(o.duration)+"</p>"+(o.stops?o.segments.map(x=>"<p class='segment flight-details'>"+esc(x.from)+" "+esc(clock(x.depart))+" → "+esc(x.to)+" "+esc(clock(x.arrive))+" · "+esc(x.number)+"</p>").join(""):"")+"<p class='price'>"+(o.price==null?"<span class='pill verify'>Price unavailable</span>":priceLine(o.price,s.rate)+" <small style='font-size:12px'>base fare</small>")+"</p>"+(o.price==null?"<p class='notice'>No reliable fare from Google Flights; check the airline directly.</p>":o.price>=2000?"<p class='notice'>Unusually high quote. Verify with the airline.</p>":"")+baggage(s,o,i)+"<div class='actions'>"+airlineActions(o)+"<button class='watch-star' data-favorite='"+i+"' data-number='"+esc(o.number)+"' data-identity='"+esc(identity)+"' "+(tracked?"disabled":"")+">"+(tracked?"★ Tracking":"☆ Track flight")+"</button></div></article>";
+     html+="<article><div class='top'><div><h3>"+esc(o.airline||o.number)+"</h3><small>"+esc(o.number)+" · "+esc(o.segments[0].from)+" → "+esc(o.segments.at(-1).to)+"</small>"+aviosFlag(o)+"</div><span class='tag'>"+(o.stops===0?"Direct":o.stops+" stop"+(o.stops===1?"":"s"))+"</span></div><p class='flight-details'><strong>"+esc(clock(o.depart))+" → "+esc(clock(o.arrive))+"</strong>"+arrivalDay+" · "+mins(o.duration)+"</p>"+(o.stops?o.segments.map(x=>"<p class='segment flight-details'>"+esc(x.from)+" "+esc(clock(x.depart))+" → "+esc(x.to)+" "+esc(clock(x.arrive))+" · "+esc(x.number)+"</p>").join(""):"")+"<p class='price'>"+(o.price==null?"<span class='pill verify'>Price unavailable</span>":priceLine(o.price,s.rate)+" <small style='font-size:12px'>base fare</small>")+"</p>"+(o.price==null?"<p class='notice'>"+(o.price_issue?.startsWith("TUI booking migration")?"TUI moved summer bookings to TUI fly; use the link for the current fare.":"No reliable fare from Google Flights; check the airline directly.")+"</p>":o.price>=2000?"<p class='notice'>Unusually high quote. Verify with the airline.</p>":"")+baggage(s,o,i)+"<div class='actions'>"+airlineActions(o)+"<button class='watch-star' data-favorite='"+i+"' data-number='"+esc(o.number)+"' data-identity='"+esc(identity)+"' "+(tracked?"disabled":"")+">"+(tracked?"★ Tracking":"☆ Track flight")+"</button></div></article>";
    }
    if(options.length>8&&!expanded.has(i))html+="<button data-more='"+i+"'>Show all "+options.length+" results</button>";
    columns[r.leg==="inbound"?"inbound":"outbound"]+=html;
