@@ -181,6 +181,8 @@ def smoke(subdomain):
     if status != 200 or not json.loads(reply).get("ready"):
         sys.exit("Daily service verification failed.")
     print("Daily service verified without consuming any search.")
+    from daily_worker import publish_quote
+    if not publish_quote(): print("No current quote in rate file.")
     # One real discovery query (subsequent repeats use our daily cache).
     sample = {"origin":"LHR","destination":"LCA","departure":(dt.datetime.now(dt.timezone.utc).date()+dt.timedelta(days=60)).isoformat()}
     status, _, reply = http(origin+"/api/search","POST",json.dumps(sample).encode(),{"Cookie":cookie,"Origin":origin,"Content-Type":"application/json"})

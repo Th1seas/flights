@@ -1,6 +1,6 @@
 import { HTML } from "./dashboard.mjs";
 import { configured, authenticated, verifyPassword, sessionCookie, expiredCookie, loginPage } from "./auth.mjs";
-import { route, search, cachedSearch, record, dailyNext, authorizedService, rankOptions, SearchError } from "./search.mjs";
+import { route, search, cachedSearch, record, dailyNext, authorizedService, rankOptions, SearchError, publishRate } from "./search.mjs";
 const MAX_ACTIVE_SEARCHES=6;
 const MAX_ACTIVE_FLIGHTS=30;
 const headers={"Cache-Control":"no-store","X-Content-Type-Options":"nosniff","Referrer-Policy":"same-origin","X-Frame-Options":"DENY",
@@ -58,6 +58,7 @@ export default {
       if(method==="POST"&&url.pathname==="/api/internal/daily"){
         if(!await authorizedService(request,env))return error("Service authorization required.",401);
         const input=await body(request);
+        if(input.mode==="publish_rate")return response(await publishRate(env,input));
         if(input.verify===true){
           await env.DB.prepare("SELECT COUNT(*) AS n FROM search_cache").bind().first();
           return response({ready:true});

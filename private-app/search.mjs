@@ -51,15 +51,19 @@ export function parseRate(html){
 }
 async function fx(env,day=today()){
   const cached=await env.DB.prepare("SELECT rate,checked_at FROM fx_rates WHERE day=?").bind(day).first();
-  if(cached)return cached;
-  let rate=null;const checked_at=stamp();
-  try{
-    const response=await fetch(FX_URL,{headers:{"Accept":"text/html"},signal:AbortSignal.timeout(8000)});
-    if(response.ok)rate=parseRate(await response.text());
-  }catch{}
-  // A failure is an explicit unavailable value, never a made-up rate.
-  await env.DB.prepare("INSERT OR IGNORE INTO fx_rates(day,rate,checked_at) VALUES (?,?,?)").bind(day,rate,checked_at).run();
-  return {rate,checked_at};
+  return cached||{rate:null,checked_at:null};
+}
+// Published via a verified public Revolut quote, not an authenticated bank API.
+// This also updates same-day estimates created before the daily quote was available.
+export async function publishRate(env,input){
+  const rate=input.rate,checked_at=String(input.checked_at||""),day=today();
+  if(input.source!==FX_URL||!Number.isFinite(rate)||rate<=0.5||rate>=2||!checked_at.startsWith(day)||!Number.isFinite(Date.parse(checked_at))||Date.parse(checked_at)>Date.now()+300000)throw new SearchError("Invalid or stale Revolut quote.",400);
+  const old=await env.DB.prepare("SELECT rate,checked_at FROM fx_rates WHERE day=?").bind(day).first();
+  const actual=old?.rate!=null?old:{rate,checked_at};
+  await env.DB.prepare("INSERT INTO fx_rates(day,rate,checked_at) VALUES (?,?,?) ON CONFLICT(day) DO UPDATE SET rate=excluded.rate,checked_at=excluded.checked_at WHERE fx_rates.rate IS NULL").bind(day,actual.rate,actual.checked_at).run();
+  await env.DB.prepare("UPDATE search_cache SET rate=?,rate_at=? WHERE day=? AND rate IS NULL").bind(actual.rate,actual.checked_at,day).run();
+  await env.DB.prepare("INSERT OR IGNORE INTO observation_fx(flight_id,day,rate,rate_at) SELECT o.flight_id,o.day,?,? FROM observations o JOIN flights f ON o.flight_id=f.id JOIN search_cache c ON c.search_key=f.origin||'|'||f.destination||'|'||f.departure AND c.day=o.day WHERE o.day=? AND o.price IS NOT NULL").bind(actual.rate,actual.checked_at,day).run();
+  return {published:true,rate:actual.rate,checked_at:actual.checked_at};
 }
 async function provider(env,path,params={}){
   if(!env.SERPAPI_KEY)throw new SearchError("Flight search is not configured.",503);

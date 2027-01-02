@@ -4,7 +4,7 @@ import { DatabaseSync } from "node:sqlite";
 import { readFileSync } from "node:fs";
 import worker from "./worker.mjs";
 import { sessionCookie } from "./auth.mjs";
-import { parseRate, parseOptions, availableBudget, rankOptions } from "./search.mjs";
+import { parseRate, parseOptions, availableBudget, rankOptions, publishRate } from "./search.mjs";
 import { createHmac } from "node:crypto";
 
 function setup(){
@@ -115,6 +115,7 @@ test("free account cap and paid accounts fail closed",()=>{
 });
 test("discovery caches same day, favourites save price and EUR, daily reuses cache",async()=>{
  const {env,req}=setup();const oldFetch=globalThis.fetch;let searches=0,fx=0;
+ await publishRate(env,{rate:1.1973,checked_at:new Date().toISOString(),source:"https://www.revolut.com/en-GB/currency-converter/convert-gbp-to-eur-exchange-rate/"});
  globalThis.fetch=async input=>{
    const url=new URL(input);
    if(url.hostname==="www.revolut.com"){fx++;return new Response("<p>Our current rate</p><p>£1 = €1.1973</p>");}
@@ -126,7 +127,7 @@ test("discovery caches same day, favourites save price and EUR, daily reuses cac
    assert.equal((await req("/api/search","POST",sampleRoute,false)).status,401);
    const first=await req("/api/search","POST",sampleRoute);assert.equal(first.status,200);const data=await first.json();
    assert.equal(data.rate,1.1973);assert.equal(data.options.length,2);
-   const second=await req("/api/search","POST",sampleRoute);assert.equal((await second.json()).cached,true);assert.equal(searches,1);assert.equal(fx,1);
+   const second=await req("/api/search","POST",sampleRoute);assert.equal((await second.json()).cached,true);assert.equal(searches,1);assert.equal(fx,0);
    const favorite=await req("/api/favourites","POST",{...sampleRoute,number:"XX234+XX345",trip:"Test trip"});assert.equal(favorite.status,201);
    const manual=await req("/api/flights","POST",{...sampleRoute,trip:"Test trip",flight_number:"XX123",bag_fee:0});assert.equal(manual.status,201);
    const watched=(await (await req("/api/flights")).json()).flights;
@@ -136,7 +137,7 @@ test("discovery caches same day, favourites save price and EUR, daily reuses cac
    const daily=()=>worker.fetch(new Request("https://test.example/api/internal/daily",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+sig},body:"{}"}),env,{});
    assert.equal((await (await daily()).json()).checked,1);
    assert.equal((await (await daily()).json()).done,true);
-   assert.equal(searches,1);assert.equal(fx,1);
+   assert.equal(searches,1);assert.equal(fx,0);
    const after=(await (await req("/api/flights")).json()).flights;
    assert.equal(after.find(f=>f.flight_number==="XX123").observations[0].price,90);
  }finally{globalThis.fetch=oldFetch;}
@@ -149,4 +150,12 @@ test("discovery refuses to consume remaining free daily reserve",async()=>{
    const r=await req("/api/search","POST",{...sampleRoute,origin:"CCC"});
    assert.equal(r.status,429);assert.equal(searchCount,0);
  }finally{globalThis.fetch=oldFetch}
+});
+
+test("published quote backfills same-day search and observation FX; stale quote refused",async()=>{
+ const {env,db}=setup(),day=new Date().toISOString().slice(0,10),time=new Date().toISOString();
+ db.prepare("INSERT INTO search_cache(search_key,day,checked_at,status,results) VALUES (?,?,?,?,?)").run("AAA|BBB|2030-07-01",day,time,"ok","[]");
+ await publishRate(env,{rate:1.1973,checked_at:time,source:"https://www.revolut.com/en-GB/currency-converter/convert-gbp-to-eur-exchange-rate/"});
+ assert.equal(db.prepare("SELECT rate FROM search_cache").get().rate,1.1973);
+ await assert.rejects(publishRate(env,{rate:1.2,checked_at:"2000-01-01T00:00:00Z",source:"https://www.revolut.com/en-GB/currency-converter/convert-gbp-to-eur-exchange-rate/"}));
 });
