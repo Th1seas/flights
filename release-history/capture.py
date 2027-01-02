@@ -103,5 +103,6 @@ def main():
             readme.extend(["## Current watchlist","The tracking and price-history screen from the fourth release.","![Example watchlist](05-current-watchlist.png)",""])
             (OUT/"README.md").write_text("\n".join(readme))
         finally:
-            cmd("DELETE",session)
+            try:cmd("DELETE",session)
+            finally:proc.terminate()
 if __name__=="__main__":main()
