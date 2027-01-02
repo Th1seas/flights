@@ -3,21 +3,48 @@ import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
 import { readFileSync } from "node:fs";
 import worker from "./worker.mjs";
+import { sessionCookie } from "./auth.mjs";
 
 function setup(){
  const db=new DatabaseSync(":memory:");db.exec(readFileSync(new URL("./schema.sql",import.meta.url),"utf8"));
  const DB={prepare(sql){const stmt=db.prepare(sql);return {bind(...params){return {all:async()=>({results:stmt.all(...params)}),first:async()=>stmt.get(...params),run:async()=>({meta:stmt.run(...params)})}}}}};
- const env={DB,ALLOWED_EMAILS:"allowed@example.com"};
- const ctx={access:{getIdentity:async()=>({email:"allowed@example.com"})}};
- async function req(path,method="GET",body,auth=ctx,origin="https://test.example"){
-   return worker.fetch(new Request("https://test.example"+path,{method,headers:{"Content-Type":"application/json","Origin":origin},...(body?{body:JSON.stringify(body)}:{})}),env,auth);
+ const env={DB,FLIGHTWATCH_PASSWORD:"test-only-strong-random-password-12345",LOGIN_LIMITER:{limit:async()=>({success:true})}};
+ const origin="https://test.example";
+ async function req(path,method="GET",body,auth=true,requestOrigin=origin){
+   const cookie=auth===true?(await sessionCookie(env,origin)).split(";")[0]:typeof auth==="string"?auth:"";
+   const headers={"Content-Type":typeof body==="string"?"application/x-www-form-urlencoded":"application/json","Origin":requestOrigin,...(cookie?{Cookie:cookie}:{})};
+   return worker.fetch(new Request(origin+path,{method,headers,...(body?{body:typeof body==="string"?body:JSON.stringify(body)}:{})}),env,{});
  }
- return {db,req};
+ return {db,req,env};
 }
 const flight=(i=0)=>({trip:"Demo trip",origin:"AAA",destination:"BBB",departure:`2030-07-${String(i+1).padStart(2,"0")}`,flight_number:"XX123",target:150,bag_fee:0});
-test("rejects unauthenticated and non-allowlisted users",async()=>{
- const {req}=setup();assert.equal((await req("/api/flights","GET",undefined,{})).status,403);
- assert.equal((await req("/api/flights","GET",undefined,{access:{getIdentity:async()=>({email:"other@example.com"})}})).status,403);
+test("rejects unauthenticated and forged sessions",async()=>{
+ const {req,env}=setup();assert.equal((await req("/api/flights","GET",undefined,false)).status,401);
+ const forged=await sessionCookie({...env,FLIGHTWATCH_PASSWORD:"unrelated-test-password-never-valid"}, "https://test.example");
+ assert.equal((await req("/api/flights","GET",undefined,forged.split(";")[0])).status,401);
+ assert.match(await (await req("/","GET",undefined,false)).text(),/Shared password/);
+});
+test("login checks password, origin, rate limit, and sets a secure signed cookie",async()=>{
+ const {req,env}=setup();
+ assert.equal((await req("/login","POST","password=wrong",false)).status,401);
+ const payload=new URLSearchParams({password:env.FLIGHTWATCH_PASSWORD}).toString();
+ assert.equal((await req("/login","POST",payload,false,"https://other.example")).status,403);
+ const r=await req("/login","POST",payload,false);
+ assert.equal(r.status,303);assert.equal(r.headers.get("location"),"/");
+ const cookie=r.headers.get("set-cookie");
+ for(const flag of ["Secure","HttpOnly","SameSite=Strict","Path=/"])assert.ok(cookie.includes(flag));
+ assert.equal((await req("/api/flights","GET",undefined,cookie.split(";")[0])).status,200);
+ const logout=await req("/logout","POST",undefined,cookie.split(";")[0]);
+ assert.match(logout.headers.get("set-cookie"),/Max-Age=0/);
+ env.LOGIN_LIMITER={limit:async()=>({success:false})};
+ assert.equal((await req("/login","POST",payload,false)).status,429);
+ env.FLIGHTWATCH_PASSWORD="replacement-test-only-secret-90870";
+ assert.equal((await req("/api/flights","GET",undefined,cookie.split(";")[0])).status,401);
+});
+test("authentication fails closed if missing configuration",async()=>{
+ const {req,env}=setup();delete env.FLIGHTWATCH_PASSWORD;
+ assert.equal((await req("/","GET",undefined,false)).status,503);
+ assert.equal((await req("/api/flights","GET",undefined,false)).status,503);
 });
 test("add, list, edit and archive",async()=>{
  const {req}=setup();let r=await req("/api/flights","POST",flight());assert.equal(r.status,201);const {id}=await r.json();
@@ -37,7 +64,7 @@ test("budget cap groups same route/date but denies seventh route/day",async()=>{
 test("invalid flight and cross origin write rejected",async()=>{
  const {req}=setup();
  assert.equal((await req("/api/flights","POST",{...flight(),departure:"2030-02-31"})).status,400);
- assert.equal((await req("/api/flights","POST",flight(),undefined,"https://other.example")).status,403);
+ assert.equal((await req("/api/flights","POST",flight(),true,"https://other.example")).status,403);
 });
 test("dashboard delivered only to authorized user",async()=>{
  const {req}=setup();const r=await req("/");assert.equal(r.status,200);assert.match(await r.text(),/Track a flight/);

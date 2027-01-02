@@ -1,4 +1,5 @@
 import { HTML } from "./dashboard.mjs";
+import { configured, authenticated, verifyPassword, sessionCookie, expiredCookie, loginPage } from "./auth.mjs";
 const MAX_ACTIVE_SEARCHES=6;
 const MAX_ACTIVE_FLIGHTS=30;
 const headers={"Cache-Control":"no-store","X-Content-Type-Options":"nosniff","Referrer-Policy":"no-referrer","X-Frame-Options":"DENY",
@@ -18,12 +19,6 @@ function normalize(input) {
   if(!/^[A-Z0-9]{2,3}[0-9]{1,5}[A-Z]?$/.test(result.flight_number))throw Error("Enter a flight number, e.g. XX123.");
   for(const name of ["target","bag_fee"])if(result[name]!==null&&(!Number.isInteger(result[name])||result[name]<0||result[name]>10000||(name==="target"&&result[name]===0)))throw Error("Enter a whole-pound positive target and non-negative bag fee.");
   return result;
-}
-async function allow(env,ctx){
-  if(!ctx.access||!env.ALLOWED_EMAILS)return false;
-  const identity=await ctx.access.getIdentity();
-  const allowed=env.ALLOWED_EMAILS.toLowerCase().split(",").map(x=>x.trim()).filter(Boolean);
-  return !!identity?.email&&allowed.includes(identity.email.toLowerCase());
 }
 async function list(env){
   const flights=(await env.DB.prepare("SELECT * FROM flights WHERE active=1 AND departure>=? ORDER BY trip,departure,id").bind(day()).all()).results;
@@ -55,9 +50,30 @@ async function body(request){
 export default {
   async fetch(request,env,ctx){
     try{
-      if(!await allow(env,ctx))return response("Private FlightWatch: sign-in required.",403,"text/plain; charset=utf-8");
       const url=new URL(request.url),method=request.method;
+      if(url.protocol!=="https:")return error("HTTPS required.",403);
+      if(!configured(env))return error("Private FlightWatch setup is incomplete.",503);
       if(!["GET","HEAD"].includes(method)&&request.headers.get("Origin")!==url.origin)return error("Same-origin request required.",403);
+      if(method==="POST"&&url.pathname==="/login"){
+        if(!env.LOGIN_LIMITER)return error("Login unavailable.",503);
+        const limit=await env.LOGIN_LIMITER.limit({key:request.headers.get("CF-Connecting-IP")||"unknown"});
+        if(!limit.success)return error("Too many attempts. Try again in a minute.",429);
+        if(!request.headers.get("Content-Type")?.toLowerCase().startsWith("application/x-www-form-urlencoded"))return error("Expected login form.",400);
+        if(Number(request.headers.get("Content-Length"))>2048)return error("Request too large.",413);
+        const raw=await request.text();
+        if(raw.length>2048)return error("Request too large.",413);
+        const password=new URLSearchParams(raw).get("password");
+        if(!await verifyPassword(env,password))return response(loginPage(true),401,"text/html; charset=utf-8");
+        return new Response(null,{status:303,headers:{...headers,"Location":"/","Set-Cookie":await sessionCookie(env,url.origin)}});
+      }
+      const signedIn=await authenticated(request,env);
+      if(method==="POST"&&url.pathname==="/logout"){
+        return new Response(null,{status:303,headers:{...headers,"Location":"/","Set-Cookie":expiredCookie}});
+      }
+      if(!signedIn){
+        if(method==="GET"&&url.pathname==="/")return response(loginPage(),200,"text/html; charset=utf-8");
+        return error("Sign-in required.",401);
+      }
       if(method==="GET"&&url.pathname==="/")return response(HTML,200,"text/html; charset=utf-8");
       if(method==="GET"&&url.pathname==="/api/flights")return response({flights:await list(env)});
       if(method==="POST"&&url.pathname==="/api/flights"){let f;try{f=normalize(await body(request))}catch(e){return error(e.message)}return await add(env,f);}

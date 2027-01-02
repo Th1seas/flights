@@ -3,7 +3,7 @@ export const HTML=`<!doctype html>
 <style>
 :root{color-scheme:light dark;--accent:#147b69}*{box-sizing:border-box}body{font:16px system-ui;margin:auto;max-width:680px;padding:24px 16px 48px;line-height:1.45}h1{font-size:30px;margin:0}h2{font-size:21px;margin:24px 0 8px}p{margin:8px 0}small,.muted{opacity:.77}.top{display:flex;align-items:center;justify-content:space-between;gap:12px}.summary,article,form{border:1px solid #8886;border-radius:16px;padding:16px;margin:12px 0}.summary{background:#147b6915}button,input{font:inherit;padding:10px;border:1px solid #8888;border-radius:9px;min-width:0}button{cursor:pointer}button.primary{color:#fff;background:var(--accent);border:0}.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.row>*{flex:1}label{display:block;font-size:14px;font-weight:600;margin:8px 0}label input{display:block;width:100%;margin-top:5px}.price{font-size:28px;font-weight:750}.pill{display:inline-block;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.03em;padding:4px 9px;border-radius:22px;border:1px solid}.book{color:#0a8c68}.verify{color:#c77700}.wait{color:#64748b}article h3{margin:0 0 4px;font-size:17px}svg{width:100%;height:44px}.actions{display:flex;justify-content:space-between;gap:8px;margin-top:12px}.actions button{font-size:13px}.notice{font-size:14px;margin:8px 0}#error{color:#b43e30;min-height:1.2em}#form[hidden]{display:none}
 </style>
-<body><div class="top"><div><h1>FlightWatch</h1><p class="muted">One daily check. Less searching.</p></div><button class="primary" id="toggle">+ Add flight</button></div>
+<body><div class="top"><div><h1>FlightWatch</h1><p class="muted">One daily check. Less searching.</p></div><div><button class="primary" id="toggle">+ Add flight</button> <form method="post" action="/logout" style="border:0;padding:0;margin:6px 0 0;text-align:right"><button type="submit">Sign out</button></form></div></div>
 <section class="summary" id="summary">Loading your watchlist…</section>
 <form id="form" hidden><h2 id="formTitle">Track a flight</h2><label>Trip or group<input name="trip" maxlength="60" placeholder="e.g. Summer in Cyprus" required></label>
 <div class="row"><label>From (airport)<input name="origin" maxlength="3" placeholder="NCL" required></label><label>To (airport)<input name="destination" maxlength="3" placeholder="LCA" required></label></div>
@@ -42,6 +42,7 @@ function state(f){
 }
 async function api(path,options){
  const r=await fetch(path,{...options,headers:{"Content-Type":"application/json"}});
+ if(r.status===401){location.reload();throw Error("Please sign in again.");}
  if(!r.ok){let msg="Request failed.";try{msg=(await r.json()).error||msg}catch{}throw Error(msg)}
  return r.json();
 }
