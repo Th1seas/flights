@@ -184,9 +184,16 @@ def smoke(subdomain):
     from daily_worker import publish_quote
     if not publish_quote(): print("No current quote in rate file.")
     # Free account lookup verifies the new meter without spending flight credits.
-    status, _, reply = http(origin+"/api/usage",headers={"Cookie":cookie})
-    if status != 200 or not isinstance(json.loads(reply).get("used"),int):
-        sys.exit("Protected account usage meter verification failed.")
+    for _ in range(12):
+        status, _, reply = http(origin+"/api/usage",headers={"Cookie":cookie})
+        try:
+            if status==200 and isinstance(json.loads(reply).get("used"),int):
+                break
+        except (ValueError,TypeError):
+            pass
+        time.sleep(5)
+    else:
+        sys.exit("Protected account usage meter verification failed; HTTP "+str(status)+".")
     print("Authenticated account meter verified without consuming flight searches.")
     print("Dashboard ready.")
 
