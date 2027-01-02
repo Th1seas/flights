@@ -1,6 +1,6 @@
 import { HTML } from "./dashboard.mjs";
 import { configured, authenticated, verifyPassword, sessionCookie, expiredCookie, loginPage } from "./auth.mjs";
-import { route, search, cachedSearch, record, dailyNext, authorizedService, rankOptions, SearchError, publishRate } from "./search.mjs";
+import { route, search, cachedSearch, record, dailyNext, authorizedService, rankOptions, SearchError, publishRate, usage, calendarSearch } from "./search.mjs";
 const MAX_ACTIVE_SEARCHES=6;
 const MAX_ACTIVE_FLIGHTS=30;
 const headers={"Cache-Control":"no-store","X-Content-Type-Options":"nosniff","Referrer-Policy":"same-origin","X-Frame-Options":"DENY",
@@ -18,7 +18,7 @@ function normalize(input,allowMulti=false) {
   if(!/^[A-Z]{3}$/.test(result.origin)||!/^[A-Z]{3}$/.test(result.destination)||result.origin===result.destination)throw Error("Enter two different three-letter airport codes.");
   if(!/^\d{4}-\d{2}-\d{2}$/.test(result.departure)||!Number.isFinite(Date.parse(result.departure))||new Date(result.departure).toISOString().slice(0,10)!==result.departure||result.departure<day())throw Error("Choose a valid future departure date.");
   if(!(allowMulti?/^[A-Z0-9]{2,3}[0-9]{1,5}[A-Z]?(?:\+[A-Z0-9]{2,3}[0-9]{1,5}[A-Z]?){0,3}$/:/^[A-Z0-9]{2,3}[0-9]{1,5}[A-Z]?$/).test(result.flight_number))throw Error("Enter a flight number, e.g. XX123.");
-  if(result.bag_fee!==null&&(!Number.isInteger(result.bag_fee)||result.bag_fee<0||result.bag_fee>10000))throw Error("Enter a whole-pound non-negative bag fee.");
+  if(result.bag_fee!==null&&(!Number.isFinite(result.bag_fee)||Math.abs(result.bag_fee*100-Math.round(result.bag_fee*100))>0.00001||result.bag_fee<0||result.bag_fee>10000))throw Error("Enter a non-negative bag fee, up to two decimal places.");
   return result;
 }
 async function list(env){
@@ -36,11 +36,11 @@ async function add(env,f){
   const result=await env.DB.prepare(`INSERT INTO flights(id,trip,origin,destination,departure,flight_number,target,bag_fee,active,created_at)
   SELECT ?,?,?,?,?,?,?,?,1,? WHERE
     (SELECT COUNT(*) FROM flights WHERE active=1 AND departure>=?) < ?
-    AND ((SELECT COUNT(*) FROM (SELECT DISTINCT origin,destination,departure FROM flights WHERE active=1 AND departure>=?)) < ?
-      OR EXISTS(SELECT 1 FROM flights WHERE active=1 AND origin=? AND destination=? AND departure=?))
+    AND ((SELECT COUNT(*) FROM (SELECT DISTINCT CASE WHEN origin IN ('LCA','PFO') THEN 'CYPRUS' ELSE origin END AS a,CASE WHEN destination IN ('LCA','PFO') THEN 'CYPRUS' ELSE destination END AS b,departure FROM flights WHERE active=1 AND departure>=?)) < ?
+      OR EXISTS(SELECT 1 FROM flights WHERE active=1 AND (CASE WHEN origin IN ('LCA','PFO') THEN 'CYPRUS' ELSE origin END)=(CASE WHEN ? IN ('LCA','PFO') THEN 'CYPRUS' ELSE ? END) AND (CASE WHEN destination IN ('LCA','PFO') THEN 'CYPRUS' ELSE destination END)=(CASE WHEN ? IN ('LCA','PFO') THEN 'CYPRUS' ELSE ? END) AND departure=?))
   ON CONFLICT(origin,destination,departure,flight_number) DO UPDATE SET active=1,trip=excluded.trip,target=excluded.target,bag_fee=excluded.bag_fee`)
-  .bind(id,f.trip,f.origin,f.destination,f.departure,f.flight_number,f.target,f.bag_fee,new Date().toISOString(),day(),MAX_ACTIVE_FLIGHTS,day(),MAX_ACTIVE_SEARCHES,f.origin,f.destination,f.departure).run();
-  if(!result.meta.changes)return error("Free daily allowance: six different route/date searches and up to 30 flights. Archive an unused flight first.",409);
+  .bind(id,f.trip,f.origin,f.destination,f.departure,f.flight_number,f.target,f.bag_fee,new Date().toISOString(),day(),MAX_ACTIVE_FLIGHTS,day(),MAX_ACTIVE_SEARCHES,f.origin,f.origin,f.destination,f.destination,f.departure).run();
+  if(!result.meta.changes)return error("Free daily allowance: six distinct grouped route/date searches and up to 30 flights. Archive an unused flight first.",409);
   return response({id},201);
 }
 async function body(request){
@@ -87,6 +87,8 @@ export default {
         return error("Sign-in required.",401);
       }
       if(method==="GET"&&url.pathname==="/")return response(HTML,200,"text/html; charset=utf-8");
+      if(method==="GET"&&url.pathname==="/api/usage")return response(await usage(env));
+      if(method==="POST"&&url.pathname==="/api/calendar"){const c=await calendarSearch(env,await body(request));return response({prices:c.prices,rate:c.rate,cached:c.cached});}
       if(method==="GET"&&url.pathname==="/api/flights")return response({flights:await list(env)});
       if(method==="POST"&&url.pathname==="/api/search"){
         const result=await search(env,await body(request));
@@ -95,9 +97,9 @@ export default {
       if(method==="POST"&&url.pathname==="/api/favourites"){
         const input=await body(request),r=route(input),cache=await cachedSearch(env,r);
         if(!cache)return error("Search results expired. Search this route and date again.",409);
-        const selected=cache.options.find(o=>o.number===input.number);
+        const selected=cache.options.find(o=>o.number===input.number&&(!input.actual_origin||o.segments[0].from===input.actual_origin)&&(!input.actual_destination||o.segments.at(-1).to===input.actual_destination));
         if(!selected)return error("That flight was not found in your search results.",404);
-        let f;try{f=normalize({...r,trip:input.trip||r.origin+" → "+r.destination,flight_number:selected.number,bag_fee:input.bag_fee},true)}catch(e){return error(e.message)}
+        let f;try{f=normalize({...r,origin:selected.segments[0].from,destination:selected.segments.at(-1).to,trip:input.trip||r.origin+" → "+r.destination,flight_number:selected.number,bag_fee:input.bag_fee},true)}catch(e){return error(e.message)}
         const saved=await add(env,f);
         if(saved.status!==201)return saved;
         const {id}=await saved.json();

@@ -55,7 +55,51 @@ def main():
             wait(lambda: find("#searchForm"))
             if not find("#airports"):
                 raise RuntimeError("Airport options missing.")
-            print("Firefox native login and find-flights interface verified.")
+            # The custom calendar is not dependent on Firefox locale.
+            calendar_button=find("#searchForm .date-row button")
+            cmd("POST",session+"/element/"+calendar_button+"/click",{})
+            wait(lambda: find("#searchForm .calendar:not([hidden]) .cal-grid"))
+            labels=cmd("POST",session+"/execute/sync",{"script":"return [...document.querySelectorAll('#searchForm .calendar:not([hidden]) .cal-grid small')].map(e=>e.textContent)","args":[]})
+            if labels != ["Mon","Tue","Wed","Thu","Fri","Sat","Sun"]:
+                raise RuntimeError("Calendar week ordering is incorrect.")
+            if not find("#usage"):
+                raise RuntimeError("Usage meter missing.")
+            print("Firefox native login, Monday-first calendar and finder verified.")
+            # Exercise the actual deployed UI with a mocked fare response, never a live fare request.
+            script = """
+            const done=arguments[arguments.length-1], orig=window.fetch, calls=[];
+            window.fetch=async (path,opts)=>{
+              const b=opts?.body?JSON.parse(opts.body):null;calls.push({path,body:b});
+              if(path==="/api/usage")return Response.json({used:15,plan_limit:250,remaining:235,manual_remaining:100,tracking_reserve:85});
+              if(path==="/api/flights")return Response.json({flights:[]});
+              if(path==="/api/search")return Response.json({options:[{number:"FR123",airline:"Ryanair",depart:"2030-07-01 09:00",arrive:"2030-07-01 13:00",duration:240,stops:0,price:90,segments:[{from:"NCL",to:"PFO",number:"FR123"}]}],rate:1.2,cached:false});
+              if(path==="/api/favourites")return Response.json({id:"test"});
+              throw Error("Unexpected route");
+            };
+            (async()=>{try{
+              const form=document.querySelector("#searchForm"), check=(x,msg)=>{if(!x)throw Error(msg)};
+              form.elements.origin.value="NCL";form.elements.destination.value="CYPRUS";form.elements.departure.value="01/07/2030";
+              form.elements.flex.checked=true;form.querySelector('button[type=submit]').click();await new Promise(r=>setTimeout(r,80));
+              check(!calls.some(c=>c.path==="/api/search"),"Unexpected automatic request");
+              const dayButton=document.querySelector("[data-depart='2030-07-01']");check(dayButton,"Nearby-date buttons: "+document.querySelector("#searchError").textContent);dayButton.click();await new Promise(r=>setTimeout(r,150));
+              check(calls.filter(c=>c.path==="/api/search").length===1,"Date search");
+              const card=document.querySelector("#results article");check(card&&card.innerText.includes("NCL → PFO"),"Result airport");
+              const picker=card.querySelector("[data-bag-choice]");picker.value="Plus · 20kg checked";picker.dispatchEvent(new Event("input",{bubbles:true}));
+              const fee=card.querySelector("[data-bag-fee]");fee.value="20.50";fee.dispatchEvent(new Event("input",{bubbles:true}));
+              check(card.querySelector("[data-bag-total]").textContent.includes("£110.5"),"Baggage total");
+              card.querySelector("[data-favorite]").click();await new Promise(r=>setTimeout(r,150));
+              const f=calls.find(c=>c.path==="/api/favourites");
+              check(f?.body.actual_destination==="PFO"&&f?.body.bag_fee===20.5,"Favourite route and fee");
+              check(calls.filter(c=>c.path==="/api/search").length===1,"Favourite spent search");
+              done("PASS");
+            }catch(e){done("FAIL: "+e.message)}finally{window.fetch=orig}})();
+            """
+            result=cmd("POST",session+"/execute/async",{"script":script,"args":[]})
+            if result!="PASS":
+                print("Mocked interface test: "+str(result))
+                raise RuntimeError("Mocked interface verification failed.")
+            print("Firefox grouped search, date controls, baggage total and favourite verified without fare credits.")
+
             button = find("form[action='/logout'] button")
             cmd("POST",session+"/element/"+button+"/click",{})
             wait(lambda: find("input[name=password]"))

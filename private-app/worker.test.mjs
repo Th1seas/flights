@@ -159,3 +159,58 @@ test("published quote backfills same-day search and observation FX; stale quote 
  assert.equal(db.prepare("SELECT rate FROM search_cache").get().rate,1.1973);
  await assert.rejects(publishRate(env,{rate:1.2,checked_at:"2000-01-01T00:00:00Z",source:"https://www.revolut.com/en-GB/currency-converter/convert-gbp-to-eur-exchange-rate/"}));
 });
+
+test("Cyprus grouped discovery includes only LCA/PFO and favourites retain exact airports",async()=>{
+ const {env,req}=setup();const oldFetch=globalThis.fetch;let queries=0;
+ const r={origin:"NCL",destination:"CYPRUS",departure:"2030-07-01"};
+ const result={best_flights:["PFO","LCA","ECN"].map((a,i)=>({price:100+i,total_duration:240,flights:[segment("NCL",a,"XX"+(100+i),"2030-07-01 09:00","2030-07-01 13:00")]}))};
+ globalThis.fetch=async input=>{
+   const url=new URL(input);
+   if(url.pathname==="/account.json")return Response.json({plan_monthly_price:0,this_month_usage:15+queries,plan_searches_left:235-queries,searches_per_month:250});
+   queries++;assert.equal(url.searchParams.get("arrival_id"),"LCA,PFO");return Response.json(result);
+ };
+ try{
+   const first=await (await req("/api/search","POST",r)).json();assert.equal(first.options.length,2);
+   const pfo=await (await req("/api/search","POST",{...r,destination:"PFO"})).json();assert.equal(pfo.cached,true);assert.equal(pfo.options.length,1);assert.equal(queries,1);
+   const favorite=await req("/api/favourites","POST",{...r,number:"XX100",actual_origin:"NCL",actual_destination:"PFO",bag_fee:23.45});
+   assert.equal(favorite.status,201);
+   const watched=(await (await req("/api/flights")).json()).flights[0];assert.equal(watched.destination,"PFO");assert.equal(watched.bag_fee,23.45);
+   const meter=await (await req("/api/usage")).json();assert.equal(meter.used,16);assert.equal(meter.remaining,234);assert.equal(queries,1);
+   assert.equal((await req("/api/usage","GET",undefined,false)).status,401);
+ }finally{globalThis.fetch=oldFetch}
+});
+test("daily scheduler shares a grouped request for tracked PFO and LCA flights",async()=>{
+ const {env,req}=setup();const old=globalThis.fetch;let queries=0;
+ const r={trip:"Home",origin:"NCL",departure:"2030-07-01"};
+ for(const [a,n] of [["PFO","XX100"],["LCA","XX101"]])assert.equal((await req("/api/flights","POST",{...r,destination:a,flight_number:n})).status,201);
+ globalThis.fetch=async input=>{const url=new URL(input);if(url.pathname==="/account.json")return Response.json({plan_monthly_price:0,this_month_usage:15+queries,plan_searches_left:235-queries});
+   queries++;assert.equal(url.searchParams.get("arrival_id"),"LCA,PFO");return Response.json({best_flights:[["PFO","XX100"],["LCA","XX101"]].map(([a,n])=>({price:100,total_duration:240,flights:[segment("NCL",a,n,"2030-07-01 09:00","2030-07-01 13:00")]}))});
+ };
+ try{
+  const {dailyNext}=await import("./search.mjs");
+  const a=await dailyNext(env),b=await dailyNext(env),c=await dailyNext(env);assert.equal(a.searches+b.searches,1);assert.equal(a.charged+b.charged,1);assert.equal(a.checked+b.checked,2);assert.equal(c.done,true);assert.equal(queries,1);
+  const items=(await (await req("/api/flights")).json()).flights;assert.ok(items.every(f=>f.observations[0].price===100));
+ }finally{globalThis.fetch=old}
+});
+test("calendar preview uses one query and caches results, rejects unsupported grouped preview",async()=>{
+ const {req}=setup();const old=globalThis.fetch;let q=0;
+ globalThis.fetch=async input=>{const url=new URL(input);if(url.pathname==="/account.json")return Response.json({plan_monthly_price:0,this_month_usage:15,plan_searches_left:235});
+ q++;assert.equal(url.searchParams.get("engine"),"google_flights_calendar");assert.equal(url.searchParams.get("date_range_start"),"2030-06-30");assert.equal(url.searchParams.get("date_range_end"),"2030-07-02");return Response.json({prices:[{outbound_date:"2030-06-30",price:40},{outbound_date:"2030-07-01",price:50},{outbound_date:"2030-07-02",price:80},{outbound_date:"2030-07-03",price:5}]});};
+ try{
+  const a=await (await req("/api/calendar","POST",sampleRoute)).json();assert.equal(a.prices.length,3);assert.equal(a.cached,false);
+  const b=await (await req("/api/calendar","POST",sampleRoute)).json();assert.equal(b.cached,true);assert.equal(q,1);
+  assert.equal((await req("/api/calendar","POST",{...sampleRoute,destination:"CYPRUS"})).status,400);assert.equal(q,1);
+ }finally{globalThis.fetch=old}
+});
+test("date parsing and display in actual dashboard script",async()=>{
+ const vm=await import("node:vm");const {HTML}=await import("./dashboard.mjs");
+ const el={},document={getElementById(id){return el[id]??={}}},context={document,fetch:()=>new Promise(()=>{})};
+ vm.runInNewContext(HTML.match(/<script>([\s\S]*?)<\/script>/)[1],context);
+ assert.equal(vm.runInNewContext('toISO("31/12/2030")',context),"2030-12-31");assert.equal(vm.runInNewContext('toISO("31/02/2030")',context),"");assert.equal(vm.runInNewContext('displayDate("2030-12-31")',context),"31/12/2030");
+ assert.match(HTML,/Cyprus \(Larnaca \+ Paphos\)/);assert.match(HTML,/Mon","Tue","Wed","Thu","Fri","Sat","Sun/);
+});
+test("best gives Larnaca a small preference without overriding much better Paphos options",()=>{
+ const l={number:"XX100",price:200,duration:250,stops:0,segments:[{from:"NCL",to:"LCA"}]};
+ const p={number:"XX101",price:50,duration:100,stops:0,segments:[{from:"NCL",to:"PFO"}]};
+ assert.equal(rankOptions([p,l],"best")[0],p);const equal={...p,price:l.price,duration:l.duration};assert.equal(rankOptions([equal,l],"best")[0],l);assert.equal(rankOptions([p,l],"cheap")[0],p);assert.equal(rankOptions([p,l],"fast")[0],p);
+});
