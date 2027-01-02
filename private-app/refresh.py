@@ -3,6 +3,7 @@ import datetime as dt
 import json
 import os
 import pathlib
+import re
 import sys
 import urllib.request
 from collections import defaultdict
@@ -11,12 +12,33 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 from fetch import account, budget_left, search, observations, suspicious
 
 
+def resolve_database(account_id, token):
+    supplied = os.environ.get("CF_DATABASE_ID", "")
+    if supplied:
+        if not re.fullmatch(r"[a-fA-F0-9-]{36}", supplied):
+            raise RuntimeError("Invalid D1 database identifier.")
+        return supplied
+    # Discover only this app's dedicated database; never guess or print IDs.
+    url = f"https://api.cloudflare.com/client/v4/accounts/{account_id}/d1/database?name=flightwatch-private"
+    req = urllib.request.Request(url, headers={"Authorization":"Bearer "+token})
+    try:
+        with urllib.request.urlopen(req, timeout=30) as response:
+            result = json.load(response)
+        matches = [d["uuid"] for d in result["result"] if d.get("name") == "flightwatch-private"]
+        if result.get("success") and len(matches) == 1 and re.fullmatch(r"[a-fA-F0-9-]{36}", matches[0]):
+            os.environ["CF_DATABASE_ID"] = matches[0]
+            return matches[0]
+    except (OSError, ValueError, KeyError, TypeError):
+        pass
+    raise RuntimeError("Could not locate the dedicated FlightWatch D1 database.") from None
+
+
 def d1(sql, params=()):
     account_id = os.environ.get("CF_ACCOUNT_ID", "")
-    database_id = os.environ.get("CF_DATABASE_ID", "")
     token = os.environ.get("CF_D1_TOKEN", "")
-    if not all((account_id, database_id, token)):
-        raise RuntimeError("D1 credentials are missing.")
+    if not re.fullmatch(r"[a-fA-F0-9]{32}", account_id) or not token:
+        raise RuntimeError("D1 credentials are missing or invalid.")
+    database_id = resolve_database(account_id, token)
     url = f"https://api.cloudflare.com/client/v4/accounts/{account_id}/d1/database/{database_id}/query"
     req = urllib.request.Request(url, data=json.dumps({"sql":sql,"params":list(params)}).encode(),
         headers={"Authorization":"Bearer "+token,"Content-Type":"application/json"}, method="POST")
