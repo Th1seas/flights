@@ -37,7 +37,16 @@ def api(method, path, payload=None, data=None, content_type="application/json"):
             body = json.load(resp)
     except urllib.error.HTTPError as ex:
         try:
-            codes = [x["code"] for x in json.load(ex).get("errors", []) if isinstance(x.get("code"), int)]
+            errors = json.load(ex).get("errors", [])
+            codes = [x["code"] for x in errors if isinstance(x.get("code"), int)]
+            hints = set()
+            for item in errors:
+                msg = str(item.get("message", "")).lower()
+                for hint in ("module", "entrypoint", "binding", "ratelimit", "rate limit", "syntax", "compatibility", "script", "missing", "filename", "invalid", "unsupported", "metadata", "dashboard.mjs", "auth.mjs", "worker.mjs", "not found", "multipart"):
+                    if hint in msg:
+                        hints.add(hint)
+            if hints:
+                print("Cloudflare error category: " + ", ".join(sorted(hints)))
         except Exception:
             codes = []
         raise ApiFailure(ex.code, codes) from None
@@ -51,7 +60,7 @@ def multipart(metadata, paths):
     pieces = []
     def add(name, mime, content):
         pieces.extend([("--" + boundary + "\r\n").encode(),
-          ('Content-Disposition: form-data; name="' + name + '"\r\nContent-Type: ' + mime + "\r\n\r\n").encode(), content, b"\r\n"])
+          ('Content-Disposition: form-data; name="' + name + '"' + ('; filename="' + name + '"' if name != 'metadata' else '') + '\r\nContent-Type: ' + mime + "\r\n\r\n").encode(), content, b"\r\n"])
     add("metadata", "application/json", json.dumps(metadata).encode())
     for path in paths:
         add(path, "application/javascript+module", (ROOT / path).read_bytes())
