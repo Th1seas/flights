@@ -117,7 +117,7 @@ function form(f){
  $("form").scrollIntoView({behavior:"smooth"});
 }
 $("toggle").onclick=()=>form(null);$("cancel").onclick=()=>{$("form").hidden=true};
-$("form").onsubmit=async e=>{e.preventDefault();$("error").textContent="";const b=Object.fromEntries(new FormData(e.target));if(!editId){b.departure=toISO(b.departure);if(!b.departure){$("error").textContent="Enter a valid departure date (DD/MM/YYYY).";return}}const button=e.submitter;button.disabled=true;try{await api("/api/flights"+(editId?"/"+editId:""),{method:editId?"PATCH":"POST",body:JSON.stringify(b)});$("form").hidden=true;await refresh();await usage()}catch(e){$("error").textContent=e.message}finally{button.disabled=false}};
+$("form").onsubmit=async e=>{e.preventDefault();$("error").textContent="";const b=Object.fromEntries(new FormData(e.target));if(!editId){b.departure=toISO(b.departure);if(!b.departure){$("error").textContent="Enter a valid departure date (DD/MM/YYYY).";return}}const button=e.submitter||e.target.querySelector('button[type=submit]');button.disabled=true;try{await api("/api/flights"+(editId?"/"+editId:""),{method:editId?"PATCH":"POST",body:JSON.stringify(b)});$("form").hidden=true;await refresh();await usage()}catch(e){$("error").textContent=e.message}finally{button.disabled=false}};
 $("list").onclick=async e=>{const edit=e.target.dataset.edit,id=e.target.dataset.archive;if(edit)form(flights.find(f=>f.id===edit));if(id&&confirm("Stop tracking this flight? Its history will be kept.")){try{await api("/api/flights/"+id,{method:"DELETE"});await refresh();await usage()}catch(e){$("error").textContent=e.message}}};
 function rank(options){
  const score=o=>o.price+o.duration*0.2+o.stops*45+(o.price>=2000?10000:0);
@@ -187,7 +187,7 @@ $("flexResults").onclick=async e=>{
  try{if(e.target.dataset.preview!==undefined){const res=await api("/api/calendar",{method:"POST",body:JSON.stringify(r)});r.prices=res.prices;r.rate=res.rate;drawFlex();await usage()}else{const chosen={origin:r.origin,destination:r.destination,departure:button.dataset.depart};if(!searches.some(s=>s.route.origin===chosen.origin&&s.route.destination===chosen.destination&&s.route.departure===chosen.departure)){await runRoute(chosen)}$("searchStatus").textContent="Choose a favourite to track."}}catch(err){$("searchError").textContent=err.message;await usage()}finally{button.disabled=false}
 };
 $("searchForm").onsubmit=async e=>{
- e.preventDefault();const button=e.submitter,b=Object.fromEntries(new FormData(e.target));b.origin=b.origin.trim().toUpperCase();b.destination=b.destination.trim().toUpperCase();
+ e.preventDefault();const button=e.submitter||e.target.querySelector('button[type=submit]'),b=Object.fromEntries(new FormData(e.target));b.origin=b.origin.trim().toUpperCase();b.destination=b.destination.trim().toUpperCase();
  const rawReturn=b.return;b.departure=toISO(b.departure);b.return=toISO(b.return);if(!b.departure||(rawReturn&&!b.return)||b.departure<new Date().toISOString().slice(0,10)){$("searchError").textContent="Enter dates as DD/MM/YYYY.";return}
  if(b.return&&b.return<b.departure){$("searchError").textContent="Return date must be on or after the outbound date.";return}
  button.disabled=true;searches=[];expanded=new Set();bags=new Map();flexRoutes=[];$("flexResults").textContent="";$("results").textContent="";$("filters").hidden=true;$("searchError").textContent="";$("searchStatus").textContent="Searching for flights…";

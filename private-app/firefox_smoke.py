@@ -79,9 +79,9 @@ def main():
             (async()=>{try{
               const form=document.querySelector("#searchForm"), check=(x,msg)=>{if(!x)throw Error(msg)};
               form.elements.origin.value="NCL";form.elements.destination.value="CYPRUS";form.elements.departure.value="01/07/2030";
-              form.elements.flex.checked=true;form.requestSubmit();await new Promise(r=>setTimeout(r,80));
+              form.elements.flex.checked=true;form.querySelector('button[type=submit]').click();await new Promise(r=>setTimeout(r,80));
               check(!calls.some(c=>c.path==="/api/search"),"Unexpected automatic request");
-              document.querySelector("[data-depart='2030-07-01']").click();await new Promise(r=>setTimeout(r,150));
+              const dayButton=document.querySelector("[data-depart='2030-07-01']");check(dayButton,"Nearby-date buttons: "+document.querySelector("#searchError").textContent);dayButton.click();await new Promise(r=>setTimeout(r,150));
               check(calls.filter(c=>c.path==="/api/search").length===1,"Date search");
               const card=document.querySelector("#results article");check(card&&card.innerText.includes("NCL → PFO"),"Result airport");
               const picker=card.querySelector("[data-bag-choice]");picker.value="Plus · 20kg checked";picker.dispatchEvent(new Event("input",{bubbles:true}));
