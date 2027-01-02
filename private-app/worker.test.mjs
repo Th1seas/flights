@@ -243,3 +243,74 @@ test("£10k provider placeholders remain trackable, never treated as a fare",asy
  const favorite=await req("/api/favourites","POST",{...r,number:"BY123",trip:"Test"});assert.equal(favorite.status,201);
  const tracked=(await (await req("/api/flights")).json()).flights[0];assert.equal(tracked.observations[0].price,null);assert.equal(tracked.observations[0].status,"review");
 });
+
+test("Avios endpoint is private, validates and caches open BA route snapshots without SerpApi",async()=>{
+ const {req}=setup(),old=globalThis.fetch;let calls=0;
+ globalThis.fetch=async input=>{
+   calls++;assert.equal(String(input),"https://raw.githubusercontent.com/intUnderflow/rewardflights.lucy.sh-data/main/availability.json");
+   return Response.json({schema:1,t:Math.floor(Date.now()/1000),epoch:"2030-07-01",days:3,routes:{"LON-LCA":{a:{BA:"540"}},"NCL-LON":{a:{BA:"500",EI:"000"}},"LON-PFO":{a:{BA:"abc"}},"BAD":{a:{BA:"000"}}}});
+ };
+ try{
+  assert.equal((await req("/api/avios","GET",undefined,false)).status,401);assert.equal(calls,0);
+  const a=await req("/api/avios");assert.equal(a.status,200);const data=await a.json();
+  assert.deepEqual(data.routes,{"LON-LCA":"540","NCL-LON":"500"});assert.equal(data.days,3);
+  assert.equal((await req("/api/avios")).status,200);assert.equal(calls,1);
+ }finally{globalThis.fetch=old}
+});
+test("Avios route/day badges use segment dates and distinguish unavailable data, no reports and stale snapshots",async()=>{
+ const vm=await import("node:vm");const {HTML}=await import("./dashboard.mjs");const el={},document={getElementById(id){return el[id]??={}}},context={document,fetch:()=>new Promise(()=>{})};
+ vm.runInNewContext(HTML.match(/<script>([\s\S]*?)<\/script>/)[1],context);
+ const legs=vm.runInNewContext('aviosLegs({number:"BA100+BA200",depart:"2030-07-01 09:00",segments:[{from:"NCL",to:"LHR",number:"BA100",depart:"2030-07-01 09:00"},{from:"LGW",to:"LCA",number:"BA200",depart:"2030-07-02 01:00"}]})',context);
+ assert.equal(legs.length,2);assert.equal(legs[0].to,"LON");assert.equal(legs[1].from,"LON");assert.equal(legs[1].day,"2030-07-02");
+ const render=vm.runInNewContext("renderAvios",context),now=Date.parse("2027-01-02T18:00:00Z");
+ const feed={epoch:"2030-07-01",days:3,updated_at:"2027-01-02T00:00:00Z",routes:{"NCL-LON":"500","LON-LCA":"040"}};
+ const html=render(legs,feed,now);assert.match(html,/Economy reported/);assert.match(html,/Business reported/);assert.match(html,/not a confirmed seat on this flight/);
+ assert.match(render([{...legs[1],day:"2030-07-03"}],feed,now),/No seats reported/);
+ assert.match(render([{...legs[1],day:"2030-07-04"}],feed,now),/Availability unknown/);
+ assert.match(render(legs,feed,now+48*3600000),/Snapshot outdated/);
+ assert.doesNotMatch(render(legs,feed,now+48*3600000),/Economy reported/);
+});
+
+test("shortlisted pairs reuse tracked legs, reject mismatched routes and remove only the pair",async()=>{
+ const {req,db}=setup(),out={trip:"Cyprus",origin:"NCL",destination:"LCA",departure:"2030-07-01",flight_number:"BA100",bag_fee:20},back={trip:"Cyprus",origin:"PFO",destination:"NCL",departure:"2030-07-10",flight_number:"BY200",bag_fee:0};
+ const a=await (await req("/api/flights","POST",out)).json(),b=await (await req("/api/flights","POST",back)).json();
+ const bad=await (await req("/api/flights","POST",{...back,origin:"MAN",flight_number:"XX300"})).json();
+ assert.equal((await req("/api/pairs","POST",{trip:"Cyprus",outbound_id:a.id,inbound_id:bad.id})).status,400);
+ assert.equal((await req("/api/pairs","POST",{trip:"Cyprus",outbound_id:b.id,inbound_id:a.id})).status,400);
+ const input={trip:"Cyprus",outbound_id:a.id,inbound_id:b.id};
+ assert.equal((await req("/api/pairs","POST",input,false)).status,401);
+ const resp=await req("/api/pairs","POST",input);assert.equal(resp.status,201);const p=await resp.json();
+ const payload=await (await req("/api/flights")).json();assert.equal(payload.pairs.length,1);assert.equal(payload.pairs[0].id,p.id);assert.equal(payload.flights.length,3);
+ assert.equal((await (await req("/api/pairs","POST",input)).json()).id,p.id);
+ assert.equal((await req("/api/pairs/"+p.id,"DELETE")).status,200);
+ const after=await (await req("/api/flights")).json();assert.equal(after.pairs.length,0);assert.equal(after.flights.length,3);
+});
+test("private read-only report link excludes unauthorised callers, can be rotated and revoked, and never starts fare searches",async()=>{
+ const {env,req,db}=setup(),old=globalThis.fetch;let queries=0;
+ globalThis.fetch=async input=>{assert.equal(new URL(input).pathname,"/account.json");queries++;return Response.json({plan_monthly_price:0,this_month_usage:15,plan_searches_left:235,searches_per_month:250})};
+ try{
+  await req("/api/flights","POST",flight());
+  assert.equal((await req("/api/report")).status,401);
+  assert.equal((await req("/api/report-access","POST",undefined,false)).status,401);
+  assert.equal((await req("/api/report-access","POST",undefined,true,"https://other.example")).status,403);
+  const a=await (await req("/api/report-access","POST")).json(),token=new URL(a.link).hash.slice(1);
+  assert.match(token,/^[0-9a-f]{64}$/);assert.notEqual(db.prepare("SELECT token_hash FROM report_access").get().token_hash,token);
+  const request=(key,route="/api/report",method="GET")=>worker.fetch(new Request("https://test.example"+route,{method,headers:{"Authorization":"Bearer "+key,"Origin":"https://test.example"}}),env,{});
+  const first=await request(token);assert.equal(first.status,200);const data=await first.json();assert.equal(data.flights.length,1);assert.equal(data.usage.used,15);assert.equal(queries,1);
+  assert.equal((await request(token,"/api/flights")).status,401);
+  assert.equal((await request(token,"/api/report-access","POST")).status,401);
+  const b=await (await req("/api/report-access","POST")).json(),newToken=new URL(b.link).hash.slice(1);
+  assert.equal((await request(token)).status,401);assert.equal((await request(newToken)).status,200);
+  assert.equal((await req("/api/report-access","DELETE")).status,200);assert.equal((await request(newToken)).status,401);
+  assert.equal(queries,2);
+ }finally{globalThis.fetch=old}
+});
+test("pair guidance compares only joint same-day observations and labels missing current fares",async()=>{
+ const vm=await import("node:vm");const {HTML}=await import("./dashboard.mjs");const el={},document={getElementById(id){return el[id]??={}}},context={document,fetch:()=>new Promise(()=>{})};
+ vm.runInNewContext(HTML.match(/<script>([\s\S]*?)<\/script>/)[1],context);
+ const fn=vm.runInNewContext("jointPair",context),now=new Date(),date=now.toISOString().slice(0,10),y=new Date(now-86400000).toISOString().slice(0,10),older=new Date(now-172800000).toISOString().slice(0,10),abo={departure:"2030-07-01",bag_fee:20};
+ const out={...abo,observations:[{status:"ok",day:date,price:90,rate:1.2},{status:"ok",day:y,price:120},{status:"ok",day:older,price:1}]};
+ const back={...abo,observations:[{status:"ok",day:date,price:100,rate:1.2},{status:"ok",day:y,price:110}]};
+ const s=fn(out,back);assert.equal(s.base,190);assert.equal(s.total,230);assert.equal(s.low,190);assert.equal(s.change,-40);assert.match(s.guidance,/observed low/);
+ assert.equal(fn(out,{...back,observations:[{status:"review",day:date,price:9951},...back.observations.slice(1)]}).base,null);
+});

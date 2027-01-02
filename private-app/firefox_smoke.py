@@ -79,18 +79,26 @@ def main():
             if not find("#usage"):
                 raise RuntimeError("Usage meter missing.")
             print("Firefox native login, Monday-first calendar and finder verified.")
+            # Verify the real, free open feed from the deployed Worker, never SerpApi.
+            reward = cmd("POST",session+"/execute/async",{"script":"const done=arguments[arguments.length-1]; fetch('/api/avios').then(async r=>{const b=await r.json();done({status:r.status,covered:!!b.routes?.['LON-LCA']&&!!b.routes?.['LCA-LON'],updated:b.updated_at||null})}).catch(()=>done({status:0}));","args":[]})
+            if reward.get("status")!=200 or not reward.get("covered") or not reward.get("updated"):
+                raise RuntimeError("Live open Avios dataset unavailable: "+str(reward))
+            print("Live open Avios route coverage verified; snapshot "+reward["updated"]+".")
             # Exercise the actual deployed UI with a mocked fare response, never a live fare request.
             script = """
-            const done=arguments[arguments.length-1], orig=window.fetch, calls=[];
+            const done=arguments[arguments.length-1], orig=window.fetch, calls=[],mockFlights=[],mockPairs=[];
             window.fetch=async (path,opts)=>{
               const b=opts?.body?JSON.parse(opts.body):null;calls.push({path,body:b});
               if(path==="/api/usage")return Response.json({used:15,plan_limit:250,remaining:235,manual_remaining:100,tracking_reserve:85});
-              if(path==="/api/flights")return Response.json({flights:[]});
-              if(path==="/api/search"){const inbound=b.leg==="inbound",number=inbound?"FR456":"FR123";return Response.json({options:[{number,airline:"Ryanair",depart:b.departure+" 09:00",arrive:b.departure+" 13:00",duration:240,stops:0,price:90,segments:[{from:inbound?"PFO":"NCL",to:inbound?"NCL":"PFO",number}]},...(!inbound?[{number:"BY123",airline:"TUI",depart:b.departure+" 08:00",arrive:b.departure+" 12:00",duration:240,stops:0,price:null,price_issue:"Unreliable provider quote",segments:[{from:"NCL",to:"PFO",number:"BY123"}]}]:[])],rate:1.2,cached:false});}
-              if(path==="/api/favourites")return Response.json({id:"test"});
+              if(path==="/api/flights")return Response.json({flights:mockFlights,pairs:mockPairs});
+              if(path==="/api/avios")return Response.json({epoch:"2030-07-01",days:3,updated_at:new Date().toISOString(),routes:{"NCL-LON":"500","LON-PFO":"400"}});
+              if(path==="/api/search"){const inbound=b.leg==="inbound",number=inbound?"FR456":"FR123";return Response.json({options:[{number,airline:"Ryanair",depart:b.departure+" 09:00",arrive:b.departure+" 13:00",duration:240,stops:0,price:90,segments:[{from:inbound?"PFO":"NCL",to:inbound?"NCL":"PFO",number}]},...(!inbound?[{number:"BA100+BA200",airline:"British Airways",depart:b.departure+" 08:00",arrive:b.departure+" 17:00",duration:540,stops:1,price:200,segments:[{from:"NCL",to:"LHR",number:"BA100",depart:b.departure+" 08:00",arrive:b.departure+" 09:00"},{from:"LHR",to:"PFO",number:"BA200",depart:b.departure+" 12:00",arrive:b.departure+" 17:00"}]},{number:"BY123",airline:"TUI",depart:b.departure+" 08:00",arrive:b.departure+" 12:00",duration:240,stops:0,price:null,price_issue:"Unreliable provider quote",segments:[{from:"NCL",to:"PFO",number:"BY123"}]}]:[])],rate:1.2,cached:false});}
+              if(path==="/api/favourites"){const id="test-"+(mockFlights.length+1);mockFlights.push({id,trip:b.trip,origin:b.actual_origin,destination:b.actual_destination,departure:b.departure,flight_number:b.number,bag_fee:b.bag_fee,observations:[{status:"ok",day:new Date().toISOString().slice(0,10),price:90,rate:1.2}]});return Response.json({id});}
+              if(path==="/api/pairs"){mockPairs.push({id:"pair-test",...b});return Response.json({id:"pair-test"});}
               throw Error("Unexpected route");
             };
             (async()=>{try{
+              await ensureAvios(true);
               const form=document.querySelector("#searchForm"), check=(x,msg)=>{if(!x)throw Error(msg)};
               form.elements.origin.value="NCL";form.elements.destination.value="CYPRUS";form.elements.departure.value="01/07/2030";form.elements.return.value="03/07/2030";
               form.elements.flex.checked=true;form.querySelector('button[type=submit]').click();await new Promise(r=>setTimeout(r,80));
@@ -98,6 +106,7 @@ def main():
               const dayButton=document.querySelector("[data-depart='2030-07-01']");check(dayButton,"Nearby-date buttons: "+document.querySelector("#searchError").textContent);dayButton.click();await new Promise(r=>setTimeout(r,150));
               check(calls.filter(c=>c.path==="/api/search").length===1,"Date search");
               const tui=[...document.querySelectorAll("#results article")].find(x=>x.innerText.includes("BY123"));check(tui?.innerText.toLowerCase().includes("price unavailable")&&!tui.innerText.includes("£10,000"),"Invalid TUI fare display");const tuiLink=new URL(tui.querySelector(".actions a").href);check(tuiLink.hostname==="www.tuifly.com"&&tuiLink.searchParams.get("begin")==="2030-07-01"&&tuiLink.searchParams.get("destination")==="PFO","TUI prefilled link");const card=document.querySelector("#results article");check(card&&card.innerText.includes("NCL → PFO"),"Result airport");
+              const ba=[...document.querySelectorAll("#results article")].find(x=>x.innerText.includes("BA100+BA200"));check(ba?.innerText.includes("Economy reported")&&ba.innerText.includes("Business reported")&&ba.innerText.includes("not a confirmed seat"),"Avios route badges: "+ba?.querySelector("[data-avios-legs]")?.textContent);check(calls.filter(c=>c.path==="/api/avios").length===1,"One open reward-data request");
               const directLink=card.querySelector(".actions a");check(directLink&&new URL(directLink.href).hostname==="www.ryanair.com"&&new URL(directLink.href).searchParams.get("dateOut")==="2030-07-01","Official airline booking link");
               check(![...card.querySelectorAll(".actions a")].some(a=>/google|skyscanner/.test(a.href)),"Third-party booking link");
               const picker=card.querySelector("[data-bag-choice]");picker.value="Plus · 20kg checked";picker.dispatchEvent(new Event("input",{bubbles:true}));
@@ -112,6 +121,14 @@ def main():
               check(outbound?.innerText.includes("NCL → PFO")&&inbound?.innerText.includes("PFO → NCL"),"Separate leg results");
               check(inbound.getBoundingClientRect().left>outbound.getBoundingClientRect().left,"Desktop columns");
               check(calls.filter(c=>c.path==="/api/search").length===2,"Two leg searches");
+              document.querySelector("#results [data-leg='outbound'] [data-pair-choice]").click();
+              document.querySelector("#results [data-leg='inbound'] [data-pair-choice]").click();
+              check(document.querySelector("#tripBuilder").innerText.includes("£180"),"Combined base fare");
+              document.querySelector("[data-save-pair]").click();await new Promise(r=>setTimeout(r,300));
+              check(mockPairs.length===1&&mockFlights.length===2,"Pair saved without duplicate tracked leg");
+              check(document.querySelector("#pairList").innerText.includes("£180"),"Persisted trip total");
+              check(calls.filter(c=>c.path==="/api/search").length===2,"Pair must not use a flight search");
+              check(document.querySelector("#generateReport")&&document.querySelector("#revokeReport"),"Report access controls");
               form.reset();restoreSearch();check(form.elements.origin.value==="NCL"&&form.elements.destination.value==="CYPRUS"&&form.elements.departure.value==="01/07/2030"&&form.elements.return.value==="03/07/2030"&&form.elements.flex.checked,"Saved search restoration");
               check(calls.filter(c=>c.path==="/api/search").length===2,"Restoring search must not use credits");
               localStorage.removeItem("flightwatch.lastSearch.v1");

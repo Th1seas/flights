@@ -3,7 +3,7 @@ export const HTML=`<!doctype html>
 <style>
 :root{color-scheme:light dark;--accent:#126d62;--line:#8097a040;--surface:#8899a012;--page:#f5f8fa;--card:#fff;--ink:#172e3b;color:var(--ink)}@media(prefers-color-scheme:dark){:root{--page:#101c26;--card:#192934;--ink:#e7f2f5;--accent:#147b69}}*{box-sizing:border-box}body{font:16px system-ui;margin:auto;max-width:1280px;padding:26px 16px 48px;line-height:1.45;background:var(--page)}h1{font-size:30px;margin:0}h2{font-size:20px;margin:24px 0 8px}p{margin:8px 0}small,.muted{opacity:.77}.top{display:flex;align-items:center;justify-content:space-between;gap:12px}.summary,article,.card{border:1px solid var(--line);border-radius:16px;padding:18px;margin:12px 0;background:var(--card);box-shadow:0 2px 6px #00000008}.summary{background:#147b6915}button,input,select{font:inherit;padding:10px;border:1px solid var(--line);border-radius:9px;min-width:0}button{cursor:pointer;background:var(--surface)}button.primary,button[aria-pressed=true]{color:white;background:var(--accent);border-color:var(--accent)}button:disabled{opacity:.6;cursor:default}.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.row>*{flex:1}label{display:block;font-size:14px;font-weight:600;margin:8px 0}label input,label select{display:block;width:100%;margin-top:5px}.price{font-size:26px;font-weight:750}.euro{font-size:18px;font-weight:600;opacity:.8}.pill{display:inline-block;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.03em;padding:4px 9px;border-radius:22px;border:1px solid}.low,.down{color:#0a8c68}.verify,.up{color:#c77700}.current{color:#64748b}article h3{margin:0 0 4px;font-size:17px}svg{width:100%;height:44px}.actions{display:flex;justify-content:space-between;gap:8px;margin-top:12px;flex-wrap:wrap}.actions button{font-size:14px}.notice{font-size:14px;margin:8px 0}.error{color:#b43e30;min-height:1.2em}.tabs{display:flex;gap:9px;margin:18px 0}.tabs button{flex:1;font-weight:700}.sort{display:flex;gap:6px;flex-wrap:wrap}.sort button{font-size:14px}.flight-details{font-size:14px}.flight-details strong{font-size:18px}.search-head{display:flex;gap:10px;justify-content:space-between;align-items:baseline}.watch-star{font-weight:700;white-space:nowrap}.inline{display:inline-flex;align-items:center;gap:7px}.inline input{width:auto;margin:0}.tag{background:var(--surface);border-radius:8px;padding:3px 7px;font-size:12px}[hidden]{display:none!important}.subtle{font-size:14px}.segment{padding-left:12px;border-left:2px solid var(--line);margin:7px 0}
 .usage{padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--card);margin-top:16px;font-size:13px}.usage progress{width:100%;height:6px;accent-color:var(--accent);display:block;margin:7px 0}.airline-link{font-size:14px;color:var(--accent);text-decoration:underline;text-underline-offset:3px}.date-row{display:flex;gap:6px;align-items:center}.date-row input{min-width:0;flex:1}.date-row button{flex:none;padding:9px}.date-wrap{position:relative}.calendar{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:9px;position:absolute;z-index:5;top:100%;left:0;min-width:245px;box-shadow:0 5px 25px #0002}.cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;text-align:center}.cal-grid button{font-size:12px;padding:7px 3px;border:0}.cal-grid small{font-size:11px;padding:5px 0}.cal-title{display:flex;align-items:center;justify-content:space-between;font-size:13px;margin:0 0 6px}.bag-panel{border-top:1px solid var(--line);margin-top:10px;padding-top:8px}.bag-panel summary{cursor:pointer;font-size:14px;font-weight:650}.bag-panel select,.bag-panel input{padding:8px;margin:3px 0;width:100%;font-size:14px}.bag-panel label{font-size:12px}.route-label{font-size:12px;color:var(--ink);opacity:.75}.flex-options{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.flex-options button{font-size:13px}.search-head h2{margin-bottom:4px}.price{color:var(--ink);letter-spacing:-.02em;margin:10px 0 7px}.actions{align-items:center}.actions .watch-star{background:var(--accent);color:white}.actions .watch-star:disabled{background:var(--surface);color:var(--ink)}@media(max-width:520px){body{padding:16px 12px 36px}h1{font-size:26px}.card,article{padding:14px}.row{align-items:stretch}.row>label{flex:1 1 43%}.calendar{left:auto;right:0}.actions button{flex:1}.price{font-size:24px}.cal-grid button{padding:8px 4px}}
-.flight-columns{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;align-items:start}.leg-column{min-width:0}.leg-heading{font-size:21px;margin:12px 0 4px;color:var(--accent)}.search-head h2{font-size:17px;margin-top:8px}.search-head small{text-align:right}#watchlist{max-width:900px;margin:auto}@media(min-width:950px){.flight-columns.split{grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}}
+.avios-status{display:block;font-size:12px;margin:6px 0 2px;max-width:100%;line-height:1.55}.avios-economy,.avios-business,.avios-other,.avios-unknown{display:inline-block;border:1px solid var(--line);border-radius:8px;padding:2px 6px;margin:2px 3px 1px 0}.avios-economy{border-color:#0a8c68;color:#0a8c68}.avios-business{border-color:#478dce;color:#478dce}.avios-source{font-size:11px;opacity:.8}.flight-columns{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;align-items:start}.leg-column{min-width:0}.leg-heading{font-size:21px;margin:12px 0 4px;color:var(--accent)}.search-head h2{font-size:17px;margin-top:8px}.search-head small{text-align:right}#watchlist{max-width:900px;margin:auto}.pair-choice{border-color:var(--line)}.pair-choice[aria-pressed=true]{background:var(--accent);color:white}.trip-builder{border-color:#147b6966}.pair-leg{padding:9px 0;border-bottom:1px solid var(--line);font-size:14px}.pair-summary strong{font-size:19px}.pair-report input{width:100%;margin-top:7px}.pair-report summary{cursor:pointer}@media(min-width:950px){.flight-columns.split{grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}}
 </style>
 <body><header class="top"><div><h1>FlightWatch</h1><p class="muted">Find once. Track daily.</p></div><form method="post" action="/logout"><button type="submit">Sign out</button></form></header>
 <div id="usage" class="usage" aria-live="polite">Checking free search allowance…</div><nav class="tabs" aria-label="FlightWatch sections"><button id="findTab" aria-pressed="true">Find flights</button><button id="watchTab" aria-pressed="false">Watchlist</button></nav>
@@ -17,7 +17,7 @@ export const HTML=`<!doctype html>
 <button class="primary" type="submit" style="width:100%">Search flights</button></form>
 <p id="searchStatus" role="status" class="muted"></p><p id="searchError" role="alert" class="error"></p>
 <div id="filters" hidden><div class="sort"><button id="best" aria-pressed="true">Best overall</button><button id="cheap" aria-pressed="false">Cheapest</button><button id="fast" aria-pressed="false">Fastest</button></div><label class="inline"><input id="direct" type="checkbox">Direct only</label><p class="notice muted">Best overall prioritises direct flights, balances price and duration, and favours Larnaca over Paphos (£50 equivalent).</p></div>
-<div id="flexResults"></div><div id="results"></div>
+<div id="tripBuilder" hidden></div><div id="flexResults"></div><div id="results"></div>
 </section>
 <section id="watchlist" hidden><div class="top"><h2>Favourite flights</h2><button class="primary" id="toggle">+ Add manually</button></div>
 <section class="summary" id="summary">Loading your watchlist…</section>
@@ -27,7 +27,7 @@ export const HTML=`<!doctype html>
 <label>Extra baggage £ (optional)<input name="bag_fee" type="number" min="0" max="10000" step="0.01" placeholder="0 if no bag"></label>
 <p class="notice muted">Enter the actual airport (not the Cyprus group). Checked once daily. Bag cost is your estimate; always confirm the total with the airline.</p>
 <div class="row"><button type="submit" class="primary">Save flight</button><button type="button" id="cancel">Cancel</button></div></form><p id="error" role="alert" class="error"></p>
-<main id="list"></main></section>
+<div id="pairList"></div><main id="list"></main><details class="card pair-report"><summary>Connect daily phone / Dot reports</summary><p class="notice">Generate a revocable read-only report link and share it privately with your Dot. It cannot change your watchlist, book flights or start fare searches. Generating a new link revokes the old one.</p><div class="row"><button id="generateReport" type="button">Generate report link</button><button id="revokeReport" type="button">Revoke link</button></div><input id="reportLink" aria-label="Private report link" readonly hidden><p id="reportStatus" role="status" class="notice"></p></details></section>
 <footer><small>Google Flights fare estimates, excluding any unquoted baggage. Euros use the published Revolut rate captured with the check, before any plan-specific fees. Confirm the price with the airline.</small></footer>
 <script>
 const $=id=>document.getElementById(id);
@@ -42,7 +42,7 @@ const date=t=>String(t||"").slice(0,10);
 const displayDate=t=>{const [y,m,d]=date(t).split("-");return y&&m&&d?d+"/"+m+"/"+y:""};
 const toISO=t=>{if(!t)return "";const a=String(t).split("/");if(a.length!==3||!/^[0-9]{2}$/.test(a[0])||!/^[0-9]{2}$/.test(a[1])||!/^[0-9]{4}$/.test(a[2]))return "";const iso=a[2]+"-"+a[1]+"-"+a[0];return Number.isFinite(Date.parse(iso))&&new Date(iso).toISOString().slice(0,10)===iso?iso:""};
 const nameAirport=a=>a==="CYPRUS"?"Cyprus (LCA/PFO)":a;
-let flights=[],editId=null,searches=[],sortMode="best",tripName="",expanded=new Set(),flexRoutes=[],bags=new Map(),showReturn=false;
+let flights=[],pairs=[],editId=null,searches=[],sortMode="best",tripName="",expanded=new Set(),flexRoutes=[],bags=new Map(),showReturn=false,pairChoice={outbound:null,inbound:null};
 const validAirport=a=>/^(?:[A-Z]{3}|CYPRUS)$/.test(a);
 function saveSearch(b){try{localStorage.setItem("flightwatch.lastSearch.v1",JSON.stringify({origin:b.origin,destination:b.destination,departure:b.departure,return:b.return,flex:!!b.flex}))}catch{}}
 function restoreSearch(){try{
@@ -105,7 +105,7 @@ async function api(path,options){
  if(!r.ok){let msg="Request failed.";try{msg=(await r.json()).error||msg}catch{}throw Error(msg)}
  return r.json();
 }
-async function refresh(){try{flights=(await api("/api/flights")).flights;draw();drawSearch()}catch(e){$("error").textContent=e.message;$("summary").textContent="Unable to load your watchlist."}}
+async function refresh(){try{const data=await api("/api/flights");flights=data.flights;pairs=data.pairs||[];draw();drawSearch()}catch(e){$("error").textContent=e.message;$("summary").textContent="Unable to load your watchlist."}}
 function draw(){
  const states=flights.map(f=>[f,state(f)]),down=states.filter(x=>x[1].style==="down").length,verify=states.filter(x=>x[1].style==="verify").length;
  $("summary").innerHTML="<strong>"+flights.length+" tracked · "+down+" price drops · "+verify+" need review</strong><p>"+(flights.length?"Latest check status, grouped by trip. No extra searches when you open this page.":"Star a flight from Find flights to track it here.")+"</p>";
@@ -121,8 +121,47 @@ function draw(){
      html+="<article><div class='top'><div><h3>"+esc(f.origin)+" → "+esc(f.destination)+" · "+esc(f.flight_number)+"</h3>"+aviosFlag(watchOption(f))+"<small>"+esc(displayDate(f.departure))+(f.airline?" · "+esc(f.airline):"")+(f.duration?" · "+mins(f.duration):"")+"</small></div><span class='pill "+s.style+"'>"+s.label+"</span></div>"+(f.depart?"<p class='flight-details'>"+esc(clock(f.depart))+" → "+esc(clock(f.arrive))+" · "+(f.stops===0?"Direct":f.stops+" stop(s)")+"</p>":"")+"<p class='price'>"+(s.current?priceLine(s.amount,s.latest.rate):"—")+" <small style='font-size:12px'>base fare</small></p><p>"+(s.total==null?(f.bag_fee==null?"Baggage not included":"Estimated total unavailable"):dual(s.total,s.latest?.rate)+" estimated total")+"</p><p class='notice'>"+esc(s.reason)+"</p><small>"+esc(change)+(s.low?" · lowest "+esc(dual(s.low.price,s.low.rate)):"")+(s.last&&!s.current?" · last usable fare "+esc(dual(s.last.price,s.last.rate)):"")+"</small>"+(s.latest?.rate?"<p class='muted subtle'>Revolut £1 = €"+s.latest.rate.toFixed(4)+" · "+esc(displayDate(s.latest.rate_at))+"</p>":"")+(history.length>1?"<svg viewBox='0 0 300 44' preserveAspectRatio='none'><polyline points='"+points+"' fill='none' stroke='currentColor' stroke-width='2'/></svg>":"")+"<div class='actions'>"+airlineActions(watchOption(f))+"<button data-edit='"+esc(f.id)+"'>Edit trip / baggage</button><button data-archive='"+esc(f.id)+"'>Stop tracking</button></div></article>";
    }
  }
- $("list").innerHTML=html;
+ $("list").innerHTML=html;drawPairs();
 }
+function jointPair(out,back){
+ const a=state(out),b=state(back),current=a.current&&b.current&&a.amount!=null&&b.amount!=null;
+ const base=current?a.amount+b.amount:null,bagKnown=out.bag_fee!=null&&back.bag_fee!=null;
+ const both=new Map(b.good.map(o=>[o.day,o]));
+ const history=a.good.flatMap(o=>both.has(o.day)?[{day:o.day,price:o.price+both.get(o.day).price}]:[]).sort((x,y)=>y.day.localeCompare(x.day));
+ const previous=history.find(o=>o.day!==date(new Date().toISOString()));
+ const low=history.length?Math.min(...history.map(o=>o.price)):null,change=current&&previous?base-previous.price:null;
+ const departureDays=Math.ceil((Date.parse(out.departure)-Date.parse(date(new Date().toISOString())))/86400000);
+ let guidance="Wait for both current fares; don't use stale or unusual quotes.";
+ if(current){
+  if(departureDays<=7)guidance="Departure is close; check and consider booking if satisfactory.";
+  else if(history.length<2)guidance="Early baseline; collect more prices unless this already suits you.";
+  else if(base<=low)guidance="At its observed low; worth considering booking.";
+  else if(departureDays<=21)guidance="Departure approaching; review the price and availability soon.";
+  else guidance="Above its observed low; continue watching if dates and availability allow.";
+ }
+ return {base,total:current&&bagKnown?base+out.bag_fee+back.bag_fee:null,rate:a.latest?.rate||b.latest?.rate||null,low,change,guidance};
+}
+function pairLeg(f,label){
+ const o=watchOption(f),link=booking(o),s=state(f);
+ return "<div class='pair-leg'><strong>"+esc(label+" · "+f.origin+" → "+f.destination+" · "+f.flight_number)+"</strong><br>"+esc(displayDate(f.departure))+(f.depart?" · "+esc(clock(f.depart))+" → "+esc(clock(f.arrive)):"")+" · "+esc(s.current?dual(s.amount,s.latest.rate):"Today's fare unavailable")+(link.url?" · <a class='airline-link' href='"+esc(link.url)+"' target='_blank' rel='noopener noreferrer'>Airline</a>":"")+"</div>";
+}
+function drawPairs(){
+ const byId=new Map(flights.map(f=>[f.id,f])),groups=new Map();
+ for(const p of pairs){const a=byId.get(p.outbound_id),b=byId.get(p.inbound_id);if(!a||!b)continue;if(!groups.has(p.trip))groups.set(p.trip,[]);groups.get(p.trip).push({p,a,b,s:jointPair(a,b)})}
+ let html="";
+ for(const [name,items] of groups){
+  items.sort((x,y)=>(x.s.base??Infinity)-(y.s.base??Infinity));const cheapest=items[0].s.base;
+  html+="<h2>"+esc(name)+" · shortlisted trips</h2>";
+  items.forEach(({p,a,b,s},i)=>{
+   const cross=a.destination!==b.origin||a.origin!==b.destination;
+   html+="<article class='pair-summary'><div class='top'><strong>Option "+(i+1)+"</strong>"+(cheapest!=null&&s.base===cheapest?"<span class='pill down'>Lowest base fare</span>":"")+"</div>"+pairLeg(a,"Outbound")+pairLeg(b,"Return")+"<p class='price'>"+(s.base==null?"—":priceLine(s.base,s.rate))+" <small style='font-size:12px'>combined base fare</small></p><p>"+(s.total==null?"Baggage not fully quoted; compare base fares.":esc(dual(s.total,s.rate))+" estimated total with baggage")+"</p>"+(cross?"<p class='notice'>Different outbound/return airports; allow for ground travel.</p>":"")+"<p class='notice'>"+esc(s.guidance)+"</p><small>"+(s.change==null?"No comparable previous pair check":s.change===0?"Unchanged":esc(cash(Math.abs(s.change)))+(s.change<0?" lower":" higher")+" than previous comparable check")+(s.low==null?"":" · observed low "+esc(cash(s.low)))+"</small><div class='actions'><button data-remove-pair='"+esc(p.id)+"'>Remove pair</button></div></article>";
+  });
+ }
+ $("pairList").innerHTML=html;
+}
+$("pairList").onclick=async e=>{const id=e.target.dataset.removePair;if(id&&confirm("Remove this combination? Both individual flights stay tracked.")){try{await api("/api/pairs/"+id,{method:"DELETE"});await refresh()}catch(err){$("error").textContent=err.message}}};
+$("generateReport").onclick=async()=>{try{const data=await api("/api/report-access",{method:"POST"});$("reportLink").hidden=false;$("reportLink").value=data.link;$("reportLink").select();$("reportStatus").textContent="Copy this private link to your Dot once. It remains valid until revoked or replaced."}catch(err){$("reportStatus").textContent=err.message}};
+$("revokeReport").onclick=async()=>{if(!confirm("Revoke the existing private report link?"))return;try{await api("/api/report-access",{method:"DELETE"});$("reportLink").value="";$("reportLink").hidden=true;$("reportStatus").textContent="Report access revoked."}catch(err){$("reportStatus").textContent=err.message}};
 function form(f){
  editId=f?.id||null;$("form").reset();$("form").hidden=false;$("formTitle").textContent=f?"Edit trip and baggage":"Track a flight";
  for(const n of ["trip","origin","destination","departure","flight_number","bag_fee"]){const e=$("form").elements[n];e.value=n==="departure"?displayDate(f?.[n]):f?.[n]??"";e.disabled=!!f&&["origin","destination","departure","flight_number"].includes(n)}
@@ -191,7 +230,51 @@ function booking(o){
  return {url:sites[code]||null,label:o.stops?"First airline website (connection)":"Airline website · enter route/date"};
 }
 const aviosPossible=o=>o.segments.length>0&&o.segments.every(s=>["BA","IB","AA","AY","QR","CX","JL","QF","MH","RJ","AT","AS","FJ","WY","EI","VY"].includes((s.number||o.number||"").slice(0,2)));
-function aviosFlag(o){return aviosPossible(o)?" <a class='tag airline-link' href='https://www.britishairways.com/content/the-british-airways-club/avios/spending-avios/reward-availability' target='_blank' rel='noopener noreferrer' title='Potential Avios reward flight; availability and exact points not checked'>Avios · check reward seats</a>":""}
+let aviosData=null,aviosLoading=null,aviosAttempt=0;
+const metro=a=>["LHR","LGW","LCY","LTN","STN","SEN"].includes(a)?"LON":a;
+function aviosLegs(o){
+ const legs=[];
+ for(const [i,s] of o.segments.entries()){
+  const number=s.number||(o.segments.length===1?o.number:"");
+  if(!/^BA[0-9]/i.test(number||""))continue;
+  const from=metro(s.from),to=metro(s.to),day=date(s.depart||(i===0?o.depart:""));
+  if(!/^[A-Z]{3}$/.test(from)||!/^[A-Z]{3}$/.test(to)||!/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(day))continue;
+  legs.push({from,to,day,number});
+ }
+ return legs;
+}
+function renderAvios(legs,data,now=Date.now()){
+ const fresh=!!data&&Number.isFinite(Date.parse(data.updated_at))&&now-Date.parse(data.updated_at)<=36*3600000&&now-Date.parse(data.updated_at)>=-300000;
+ const tags=[["Economy",1,"economy"],["Premium economy",2,"other"],["Business",4,"business"],["First",8,"other"]];
+ const rows=legs.map(l=>{
+  let value=null;
+  if(fresh){
+   const bits=data.routes[l.from+"-"+l.to],i=Math.round((Date.parse(l.day)-Date.parse(data.epoch))/86400000);
+   if(typeof bits==="string"&&i>=0&&i<data.days&&i<bits.length){const n=parseInt(bits[i],16);if(Number.isFinite(n))value=n;}
+  }
+  const badges=value===null?"<span class='avios-unknown'>Availability unknown</span>":value===0?"<span class='avios-unknown'>No seats reported</span>":tags.filter(t=>value&t[1]).map(t=>"<span class='avios-"+t[2]+"'>"+t[0]+" reported</span>").join("");
+  return "<div><strong>"+esc(l.from+" → "+l.to)+"</strong> · "+esc(displayDate(l.day))+" "+badges+"</div>";
+ }).join("");
+ const updated=fresh?"Snapshot "+esc(displayDate(data.updated_at))+" "+esc(data.updated_at.slice(11,16))+" UTC":data?"Snapshot outdated; check BA":aviosLoading?"Checking open data…":"Open data unavailable; check BA";
+ return rows+"<small class='avios-source'>Route/date only, not a confirmed seat on this flight. "+updated+" · <a class='airline-link' href='https://rewardflights-data.lucy.sh/' target='_blank' rel='noopener noreferrer'>RewardFlights (ODbL)</a></small>";
+}
+function refreshAviosBadges(){
+ for(const el of document.querySelectorAll?.("[data-avios-legs]")||[]){try{el.innerHTML=renderAvios(JSON.parse(el.dataset.aviosLegs),aviosData)}catch{}}
+}
+function ensureAvios(force=false){
+ if(aviosLoading)return force?aviosLoading.then(()=>ensureAvios(true)):aviosLoading;
+ if(!force&&Date.now()-aviosAttempt<10*60000)return Promise.resolve();
+ aviosAttempt=Date.now();
+ aviosLoading=api("/api/avios").then(v=>{aviosData=v}).catch(()=>{}).finally(()=>{aviosLoading=null;refreshAviosBadges()});
+ return aviosLoading;
+}
+function aviosFlag(o){
+ const legs=aviosLegs(o);if(!legs.length&&!aviosPossible(o))return "";
+ const link=" <a class='tag airline-link' href='https://www.britishairways.com/content/the-british-airways-club/avios/spending-avios/reward-availability' target='_blank' rel='noopener noreferrer'>Avios · check reward seats</a>";
+ if(!legs.length)return link;
+ ensureAvios();
+ return link+"<div class='avios-status' data-avios-legs='"+esc(JSON.stringify(legs))+"'>"+renderAvios(legs,aviosData)+"</div>";
+}
 function airlineActions(o){
  const link=booking(o),details=[o.airline||"",o.number,o.segments[0].from+" → "+o.segments.at(-1).to,displayDate(o.depart),String(o.depart||"").length>10?clock(o.depart):""].filter(Boolean).join(" · ");
  return (link.url?"<a class='airline-link' href='"+esc(link.url)+"' target='_blank' rel='noopener noreferrer'>"+esc(link.label)+"</a>":"<small>Direct airline link unavailable</small>")+"<button type='button' data-copy='"+esc(details)+"'>Copy flight details</button>";
@@ -210,6 +293,37 @@ function baggage(s,o,i){
  const id=i+"|"+flightIdentity(o),p=packages(o),chosen=bags.get(id)||{choice:"",fee:""};
  return "<details class='bag-panel' "+(chosen.choice?"open":"")+"><summary>Baggage & fare options</summary><label>Choose package<select data-bag-choice='"+esc(id)+"'><option value=''>Base fare / no extra bag</option>"+p.items.map(x=>"<option "+(chosen.choice===x?"selected":"")+">"+esc(x)+"</option>").join("")+"</select></label><div data-bag-form='"+esc(id)+"' "+(!chosen.choice?"hidden":"")+"><small>Live bundle fee not provided. Enter the extra cost quoted by the airline.</small><label>Extra cost (£)<input type='number' min='0' max='10000' step='0.01' placeholder='Unknown' data-bag-fee='"+esc(id)+"' value='"+esc(chosen.fee)+"'></label><strong data-bag-total='"+esc(id)+"'>"+(chosen.fee!==""&&chosen.choice?esc(dual(o.price+Number(chosen.fee),s.rate))+" estimated total":"Total unavailable until fee entered")+"</strong></div>"+(p.policy?"<br><a class='airline-link' target='_blank' rel='noopener noreferrer' href='"+esc(p.policy)+"'>Official baggage options</a>":"")+"</details>";
 }
+function selectedLeg(key){
+ const choice=pairChoice[key];if(!choice)return null;
+ const s=searches[choice.i],o=s?.options.find(x=>flightIdentity(x)===choice.identity);
+ if(!s||!o)return null;
+ const existing=flights.find(f=>f.origin===o.segments[0].from&&f.destination===o.segments.at(-1).to&&f.departure===s.route.departure&&f.flight_number===o.number);
+ const bag=bags.get(choice.i+"|"+choice.identity),fee=existing?existing.bag_fee:bag?.choice&&bag.fee!==""?Number(bag.fee):null;
+ return {s,o,existing,fee};
+}
+function legChoiceText(leg,label){
+ return leg?"<strong>"+esc(label+": "+leg.o.segments[0].from+" → "+leg.o.segments.at(-1).to+" · "+leg.o.number)+"</strong><br>"+esc(displayDate(leg.s.route.departure))+" · "+esc(clock(leg.o.depart))+" → "+esc(clock(leg.o.arrive))+" · "+esc(dual(leg.o.price,leg.s.rate)):"<strong>"+label+":</strong> Choose a flight below.";
+}
+function drawPairBuilder(){
+ const box=$("tripBuilder");box.hidden=!showReturn||!searches.length;if(box.hidden){box.innerHTML="";return}
+ const a=selectedLeg("outbound"),b=selectedLeg("inbound"),base=a?.o.price!=null&&b?.o.price!=null?a.o.price+b.o.price:null,full=base!=null&&a.fee!=null&&b.fee!=null?base+a.fee+b.fee:null,rate=a?.s.rate||b?.s.rate;
+ const invalid=a&&b&&b.o.depart<a.o.arrive;
+ box.innerHTML="<section class='card trip-builder'><h2 style='margin-top:0'>Compare a return trip</h2><p class='notice muted'>Pick one outbound and one return from the results. Save as a shortlisted pair to compare daily totals. Already tracked flights reuse their baggage settings.</p><div class='flight-columns split'><div class='pair-leg'>"+legChoiceText(a,"Outbound")+"</div><div class='pair-leg'>"+legChoiceText(b,"Return")+"</div></div>"+(a&&b?"<p class='price'>"+(base==null?"Price unavailable":priceLine(base,rate))+" <small>combined base fare</small></p><p>"+(full==null?"Baggage not fully quoted.":esc(dual(full,rate))+" estimated total with baggage.")+"</p>":"")+(invalid?"<p class='error'>Return departs before outbound arrival.</p>":"")+"<div class='actions'><button class='primary' data-save-pair "+(!a||!b||invalid?"disabled":"")+">Save & track pair</button><button data-clear-pair>Clear selection</button></div><p id='pairStatus' role='status' class='notice'></p></section>";
+}
+async function trackLeg(leg){
+ if(leg.existing)return leg.existing.id;
+ const {s,o,fee}=leg;
+ const r=await api("/api/favourites",{method:"POST",body:JSON.stringify({...s.route,number:o.number,actual_origin:o.segments[0].from,actual_destination:o.segments.at(-1).to,trip:tripName.slice(0,60),bag_fee:fee})});
+ return r.id;
+}
+$("tripBuilder").onclick=async e=>{
+ if(e.target.dataset.clearPair!==undefined){pairChoice={outbound:null,inbound:null};drawSearch();return}
+ if(e.target.dataset.savePair===undefined||e.target.disabled)return;
+ const a=selectedLeg("outbound"),b=selectedLeg("inbound");if(!a||!b)return;
+ e.target.disabled=true;
+ try{const outbound_id=await trackLeg(a),inbound_id=await trackLeg(b);await api("/api/pairs",{method:"POST",body:JSON.stringify({trip:tripName.slice(0,60),outbound_id,inbound_id})});await refresh();await usage();$("pairStatus").textContent="Pair saved. Choose another combination or open Watchlist."}
+ catch(err){await refresh();await usage();$("pairStatus").textContent=err.message+" If a leg was added before the error it remains in Watchlist."}
+};
 function drawSearch(){
  if(!searches.length)return;
  $("filters").hidden=false;const columns={outbound:"",inbound:""};
@@ -221,23 +335,24 @@ function drawSearch(){
    for(const o of visible){
      const tracked=flights.some(f=>f.origin===o.segments[0].from&&f.destination===o.segments.at(-1).to&&f.departure===r.departure&&f.flight_number===o.number);
      const identity=flightIdentity(o);const arrivalDay=date(o.arrive)!==r.departure?" ("+esc(displayDate(o.arrive))+")":"";
-     html+="<article><div class='top'><div><h3>"+esc(o.airline||o.number)+"</h3><small>"+esc(o.number)+" · "+esc(o.segments[0].from)+" → "+esc(o.segments.at(-1).to)+"</small>"+aviosFlag(o)+"</div><span class='tag'>"+(o.stops===0?"Direct":o.stops+" stop"+(o.stops===1?"":"s"))+"</span></div><p class='flight-details'><strong>"+esc(clock(o.depart))+" → "+esc(clock(o.arrive))+"</strong>"+arrivalDay+" · "+mins(o.duration)+"</p>"+(o.stops?o.segments.map(x=>"<p class='segment flight-details'>"+esc(x.from)+" "+esc(clock(x.depart))+" → "+esc(x.to)+" "+esc(clock(x.arrive))+" · "+esc(x.number)+"</p>").join(""):"")+"<p class='price'>"+(o.price==null?"<span class='pill verify'>Price unavailable</span>":priceLine(o.price,s.rate)+" <small style='font-size:12px'>base fare</small>")+"</p>"+(o.price==null?"<p class='notice'>"+(o.price_issue?.startsWith("TUI booking migration")?"TUI moved summer bookings to TUI fly; use the link for the current fare.":"No reliable fare from Google Flights; check the airline directly.")+"</p>":o.price>=2000?"<p class='notice'>Unusually high quote. Verify with the airline.</p>":"")+baggage(s,o,i)+"<div class='actions'>"+airlineActions(o)+"<button class='watch-star' data-favorite='"+i+"' data-number='"+esc(o.number)+"' data-identity='"+esc(identity)+"' "+(tracked?"disabled":"")+">"+(tracked?"★ Tracking":"☆ Track flight")+"</button></div></article>";
+     html+="<article><div class='top'><div><h3>"+esc(o.airline||o.number)+"</h3><small>"+esc(o.number)+" · "+esc(o.segments[0].from)+" → "+esc(o.segments.at(-1).to)+"</small>"+aviosFlag(o)+"</div><span class='tag'>"+(o.stops===0?"Direct":o.stops+" stop"+(o.stops===1?"":"s"))+"</span></div><p class='flight-details'><strong>"+esc(clock(o.depart))+" → "+esc(clock(o.arrive))+"</strong>"+arrivalDay+" · "+mins(o.duration)+"</p>"+(o.stops?o.segments.map(x=>"<p class='segment flight-details'>"+esc(x.from)+" "+esc(clock(x.depart))+" → "+esc(x.to)+" "+esc(clock(x.arrive))+" · "+esc(x.number)+"</p>").join(""):"")+"<p class='price'>"+(o.price==null?"<span class='pill verify'>Price unavailable</span>":priceLine(o.price,s.rate)+" <small style='font-size:12px'>base fare</small>")+"</p>"+(o.price==null?"<p class='notice'>"+(o.price_issue?.startsWith("TUI booking migration")?"TUI moved summer bookings to TUI fly; use the link for the current fare.":"No reliable fare from Google Flights; check the airline directly.")+"</p>":o.price>=2000?"<p class='notice'>Unusually high quote. Verify with the airline.</p>":"")+baggage(s,o,i)+"<div class='actions'>"+airlineActions(o)+(showReturn?"<button class='pair-choice' aria-pressed='"+(pairChoice[r.leg]?.i===i&&pairChoice[r.leg]?.identity===identity)+"' data-pair-choice='"+i+"' data-identity='"+esc(identity)+"'>"+(pairChoice[r.leg]?.i===i&&pairChoice[r.leg]?.identity===identity?"✓ Selected":"Select "+(r.leg==="inbound"?"return":"outbound"))+"</button>":"")+"<button class='watch-star' data-favorite='"+i+"' data-number='"+esc(o.number)+"' data-identity='"+esc(identity)+"' "+(tracked?"disabled":"")+">"+(tracked?"★ Tracking":"☆ Track flight")+"</button></div></article>";
    }
    if(options.length>8&&!expanded.has(i))html+="<button data-more='"+i+"'>Show all "+options.length+" results</button>";
    columns[r.leg==="inbound"?"inbound":"outbound"]+=html;
  }
- legColumns("results",columns);
+ legColumns("results",columns);drawPairBuilder();
 }
 for(const name of ["best","cheap","fast"]){$(name).onclick=()=>{sortMode=name;for(const b of ["best","cheap","fast"])$(b).setAttribute("aria-pressed",b===name);drawSearch()}}
 $("direct").onchange=drawSearch;
 $("results").onclick=async e=>{
  if(e.target.dataset.copy){await copyDetails(e.target);return}
+ if(e.target.dataset.pairChoice!==undefined){const i=Number(e.target.dataset.pairChoice),s=searches[i],identity=e.target.dataset.identity;if(s?.options.some(o=>flightIdentity(o)===identity)){pairChoice[s.route.leg]={i,identity};drawSearch()}return}
  const i=e.target.dataset.favorite;if(e.target.dataset.more!==undefined){expanded.add(Number(e.target.dataset.more));drawSearch();return}
  if(i===undefined)return;const s=searches[Number(i)],number=e.target.dataset.number,identity=e.target.dataset.identity,o=s.options.find(x=>flightIdentity(x)===identity),bag=bags.get(i+"|"+identity);if(!o)return;const button=e.target;button.disabled=true;$("searchError").textContent="";
  try{await api("/api/favourites",{method:"POST",body:JSON.stringify({...s.route,number,actual_origin:o.segments[0].from,actual_destination:o.segments.at(-1).to,trip:tripName,bag_fee:bag?.choice&&bag.fee!==""?Number(bag.fee):null})});$("searchStatus").textContent="Flight added to your watchlist.";await refresh();await usage()}
  catch(err){$("searchError").textContent=err.message;button.disabled=false}
 };
-$("results").oninput=e=>{const id=e.target.dataset.bagChoice||e.target.dataset.bagFee;if(!id)return;const [i,...rest]=id.split("|"),o=searches[Number(i)]?.options.find(x=>flightIdentity(x)===rest.join("|"));if(!o)return;const panel=e.target.closest(".bag-panel"),choice=panel.querySelector("[data-bag-choice]").value,feeInput=panel.querySelector("[data-bag-fee]");const old=bags.get(id);if(e.target.dataset.bagChoice&&old?.choice!==choice)feeInput.value="";const fee=feeInput.value!==""&&feeInput.validity.valid?feeInput.value:"";bags.set(id,{choice,fee});panel.querySelector("[data-bag-form]").hidden=!choice;panel.querySelector("[data-bag-total]").textContent=choice&&fee!==""?dual(o.price+Number(fee),searches[Number(i)].rate)+" estimated total":"Total unavailable until fee entered";};
+$("results").oninput=e=>{const id=e.target.dataset.bagChoice||e.target.dataset.bagFee;if(!id)return;const [i,...rest]=id.split("|"),o=searches[Number(i)]?.options.find(x=>flightIdentity(x)===rest.join("|"));if(!o)return;const panel=e.target.closest(".bag-panel"),choice=panel.querySelector("[data-bag-choice]").value,feeInput=panel.querySelector("[data-bag-fee]");const old=bags.get(id);if(e.target.dataset.bagChoice&&old?.choice!==choice)feeInput.value="";const fee=feeInput.value!==""&&feeInput.validity.valid?feeInput.value:"";bags.set(id,{choice,fee});panel.querySelector("[data-bag-form]").hidden=!choice;panel.querySelector("[data-bag-total]").textContent=choice&&fee!==""?dual(o.price+Number(fee),searches[Number(i)].rate)+" estimated total":"Total unavailable until fee entered";drawPairBuilder();};
 const offsetDate=(t,n)=>new Date(Date.parse(t)+n*86400000).toISOString().slice(0,10);
 function drawFlex(){
  const columns={outbound:"",inbound:""};flexRoutes.forEach((r,i)=>{columns[r.leg==="inbound"?"inbound":"outbound"]+="<section class='card'><strong>"+esc(nameAirport(r.origin))+" → "+esc(nameAirport(r.destination))+"</strong><p class='notice muted'>"+(r.prices?"Lowest calendar estimates, not specific flights.":r.origin==="CYPRUS"||r.destination==="CYPRUS"?"Choose a date; one grouped search for both Cyprus airports.":"Preview the nearby dates for one search, then choose a flight date.")+"</p><div class='flex-options'>"+[-1,0,1].map(n=>offsetDate(r.departure,n)).filter(d=>d>=new Date().toISOString().slice(0,10)).map(d=>{const quote=r.prices?.find(p=>p.date===d);return "<button data-flex='"+i+"' data-depart='"+d+"'>"+esc(displayDate(d))+(quote?" · "+esc(dual(quote.price,r.rate)):"")+"</button>"}).join("")+"</div>"+(!r.prices&&r.origin!=="CYPRUS"&&r.destination!=="CYPRUS"?"<button data-preview='"+i+"'>Preview prices (1 search)</button>":"")+"</section>"});legColumns("flexResults",columns);
@@ -253,7 +368,7 @@ $("searchForm").onsubmit=async e=>{
  if(b.return&&b.return<b.departure){$("searchError").textContent="Return date must be on or after the outbound date.";return}
  if(!validAirport(b.origin)||!validAirport(b.destination)||b.origin===b.destination){$("searchError").textContent="Choose two different valid airport codes.";return}
  saveSearch(b);showReturn=!!b.return;
- button.disabled=true;searches=[];expanded=new Set();bags=new Map();flexRoutes=[];$("flexResults").textContent="";$("results").textContent="";$("filters").hidden=true;$("searchError").textContent="";$("searchStatus").textContent="Searching for flights…";
+ button.disabled=true;searches=[];expanded=new Set();bags=new Map();flexRoutes=[];pairChoice={outbound:null,inbound:null};$("tripBuilder").hidden=true;$("flexResults").textContent="";$("results").textContent="";$("filters").hidden=true;$("searchError").textContent="";$("searchStatus").textContent="Searching for flights…";
  tripName=b.trip.trim()||nameAirport(b.origin)+" → "+nameAirport(b.destination);
  const routes=[{origin:b.origin,destination:b.destination,departure:b.departure,leg:"outbound"}];
  if(b.return)routes.push({origin:b.destination,destination:b.origin,departure:b.return,leg:"inbound"});

@@ -45,3 +45,12 @@ CREATE TABLE IF NOT EXISTS observation_fx (
  flight_id TEXT NOT NULL REFERENCES flights(id), day TEXT NOT NULL,
  rate REAL NOT NULL, rate_at TEXT, PRIMARY KEY(flight_id,day)
 );
+
+CREATE TABLE IF NOT EXISTS trip_pairs (
+ id TEXT PRIMARY KEY, trip TEXT NOT NULL, outbound_id TEXT NOT NULL REFERENCES flights(id),
+ inbound_id TEXT NOT NULL REFERENCES flights(id), created_at TEXT NOT NULL,
+ UNIQUE(trip,outbound_id,inbound_id)
+);
+CREATE TABLE IF NOT EXISTS report_access (
+ id INTEGER PRIMARY KEY CHECK(id=1), token_hash TEXT NOT NULL, created_at TEXT NOT NULL
+);
