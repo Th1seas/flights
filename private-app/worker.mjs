@@ -2,7 +2,7 @@ import { HTML } from "./dashboard.mjs";
 import { configured, authenticated, verifyPassword, sessionCookie, expiredCookie, loginPage } from "./auth.mjs";
 const MAX_ACTIVE_SEARCHES=6;
 const MAX_ACTIVE_FLIGHTS=30;
-const headers={"Cache-Control":"no-store","X-Content-Type-Options":"nosniff","Referrer-Policy":"no-referrer","X-Frame-Options":"DENY",
+const headers={"Cache-Control":"no-store","X-Content-Type-Options":"nosniff","Referrer-Policy":"same-origin","X-Frame-Options":"DENY",
   "Content-Security-Policy":"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"};
 const response=(body,status=200,type="application/json; charset=utf-8")=>new Response(type.startsWith("application/json")?JSON.stringify(body):body,{status,headers:{...headers,"Content-Type":type}});
 const error=(message,status=400)=>response({error:message},status);

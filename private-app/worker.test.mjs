@@ -22,7 +22,9 @@ test("rejects unauthenticated and forged sessions",async()=>{
  const {req,env}=setup();assert.equal((await req("/api/flights","GET",undefined,false)).status,401);
  const forged=await sessionCookie({...env,FLIGHTWATCH_PASSWORD:"unrelated-test-password-never-valid"}, "https://test.example");
  assert.equal((await req("/api/flights","GET",undefined,forged.split(";")[0])).status,401);
- assert.match(await (await req("/","GET",undefined,false)).text(),/Shared password/);
+ const login=await req("/","GET",undefined,false);
+ assert.match(await login.text(),/Shared password/);
+ assert.equal(login.headers.get("referrer-policy"),"same-origin");
 });
 test("login checks password, origin, rate limit, and sets a secure signed cookie",async()=>{
  const {req,env}=setup();
@@ -69,6 +71,7 @@ test("invalid flight and cross origin write rejected",async()=>{
 test("dashboard delivered only to authorized user",async()=>{
  const {req}=setup();const r=await req("/");assert.equal(r.status,200);assert.match(await r.text(),/Track a flight/);
  assert.equal(r.headers.get("cache-control"),"no-store");
+ assert.equal(r.headers.get("referrer-policy"),"same-origin");
 });
 test("dashboard decision logic avoids treating stale or suspicious prices as current",async()=>{
  const vm=await import("node:vm");const {HTML}=await import("./dashboard.mjs");
