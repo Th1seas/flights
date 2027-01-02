@@ -24,7 +24,7 @@ jobs:
           if not re.fullmatch(r'[0-9a-fA-F]{32}', account):
               sys.exit('CF_ACCOUNT_ID is missing or is not 32 hexadecimal characters.')
           base = 'https://api.cloudflare.com/client/v4'
-          checks = [('Workers', '/accounts/' + account + '/workers/scripts'), ('D1 database', '/accounts/' + account + '/d1/database'), ('Access apps', '/accounts/' + account + '/access/apps')]
+          checks = [('Workers', '/accounts/' + account + '/workers/scripts'), ('D1 database', '/accounts/' + account + '/d1/database'), ('Workers subdomain', '/accounts/' + account + '/workers/subdomain'), ('Access apps', '/accounts/' + account + '/access/apps')]
           ok = True
           for name, path in checks:
               req = urllib.request.Request(base + path, headers={'Authorization': 'Bearer ' + token, 'Accept': 'application/json'})
@@ -34,7 +34,12 @@ jobs:
                   print(name + (': authorized' if passed else ': API returned failure'))
                   ok &= passed
               except urllib.error.HTTPError as ex:
-                  print(name + ': HTTP ' + str(ex.code))
+                  codes = []
+                  try:
+                      codes = [x['code'] for x in json.load(ex).get('errors', []) if isinstance(x.get('code'), int)]
+                  except Exception:
+                      pass
+                  print(name + ': HTTP ' + str(ex.code) + '; codes ' + str(codes))
                   ok = False
               except Exception:
                   print(name + ': connection failed')
