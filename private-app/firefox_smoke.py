@@ -62,6 +62,19 @@ def main():
             labels=cmd("POST",session+"/execute/sync",{"script":"return [...document.querySelectorAll('#searchForm .calendar:not([hidden]) .cal-grid small')].map(e=>e.textContent)","args":[]})
             if labels != ["Mon","Tue","Wed","Thu","Fri","Sat","Sun"]:
                 raise RuntimeError("Calendar week ordering is incorrect.")
+            # The month arrow replaces DOM nodes; the calendar must stay open in both directions.
+            before=cmd("POST",session+"/execute/sync",{"script":"return document.querySelector('#searchForm .calendar:not([hidden]) .cal-title strong').textContent","args":[]})
+            right=find("#searchForm .calendar:not([hidden]) [data-move='1']")
+            cmd("POST",session+"/element/"+right+"/click",{})
+            after=cmd("POST",session+"/execute/sync",{"script":"return document.querySelector('#searchForm .calendar:not([hidden]) .cal-title strong')?.textContent","args":[]})
+            if not after or before==after:
+                raise RuntimeError("Next month closed or did not advance.")
+            left=find("#searchForm .calendar:not([hidden]) [data-move='-1']")
+            cmd("POST",session+"/element/"+left+"/click",{})
+            back=cmd("POST",session+"/execute/sync",{"script":"return document.querySelector('#searchForm .calendar:not([hidden]) .cal-title strong')?.textContent","args":[]})
+            if back!=before:
+                raise RuntimeError("Previous month closed or did not restore month.")
+            print("Both calendar navigation arrows work without closing the picker.")
             if not find("#usage"):
                 raise RuntimeError("Usage meter missing.")
             print("Firefox native login, Monday-first calendar and finder verified.")
@@ -84,6 +97,8 @@ def main():
               const dayButton=document.querySelector("[data-depart='2030-07-01']");check(dayButton,"Nearby-date buttons: "+document.querySelector("#searchError").textContent);dayButton.click();await new Promise(r=>setTimeout(r,150));
               check(calls.filter(c=>c.path==="/api/search").length===1,"Date search");
               const card=document.querySelector("#results article");check(card&&card.innerText.includes("NCL → PFO"),"Result airport");
+              const directLink=card.querySelector(".actions a");check(directLink&&new URL(directLink.href).hostname==="www.ryanair.com"&&new URL(directLink.href).searchParams.get("dateOut")==="2030-07-01","Official airline booking link");
+              check(![...card.querySelectorAll(".actions a")].some(a=>/google|skyscanner/.test(a.href)),"Third-party booking link");
               const picker=card.querySelector("[data-bag-choice]");picker.value="Plus · 20kg checked";picker.dispatchEvent(new Event("input",{bubbles:true}));
               const fee=card.querySelector("[data-bag-fee]");fee.value="20.50";fee.dispatchEvent(new Event("input",{bubbles:true}));
               check(card.querySelector("[data-bag-total]").textContent.includes("£110.5"),"Baggage total");
