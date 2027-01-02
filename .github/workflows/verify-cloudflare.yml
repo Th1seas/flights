@@ -1,0 +1,43 @@
+name: Verify Cloudflare credentials
+on:
+  push:
+    branches: [private-dashboard]
+    paths: ['.github/workflows/verify-cloudflare.yml']
+permissions: {}
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Check Cloudflare API access without revealing credentials
+        env:
+          CF_TOKEN: ${{ secrets.CF_DEPLOY_TOKEN }}
+          CF_ACCOUNT: ${{ secrets.CF_ACCOUNT_ID }}
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import json, os, re, sys, urllib.request, urllib.error
+          token = os.environ.get('CF_TOKEN', '')
+          account = os.environ.get('CF_ACCOUNT', '')
+          if not token:
+              sys.exit('CF_DEPLOY_TOKEN is missing or empty.')
+          if not re.fullmatch(r'[0-9a-fA-F]{32}', account):
+              sys.exit('CF_ACCOUNT_ID is missing or is not 32 hexadecimal characters.')
+          base = 'https://api.cloudflare.com/client/v4'
+          checks = [('Workers', '/accounts/' + account + '/workers/scripts'), ('D1 database', '/accounts/' + account + '/d1/database'), ('Access apps', '/accounts/' + account + '/access/apps')]
+          ok = True
+          for name, path in checks:
+              req = urllib.request.Request(base + path, headers={'Authorization': 'Bearer ' + token, 'Accept': 'application/json'})
+              try:
+                  with urllib.request.urlopen(req, timeout=15) as res:
+                      passed = json.load(res).get('success') is True
+                  print(name + (': authorized' if passed else ': API returned failure'))
+                  ok &= passed
+              except urllib.error.HTTPError as ex:
+                  print(name + ': HTTP ' + str(ex.code))
+                  ok = False
+              except Exception:
+                  print(name + ': connection failed')
+                  ok = False
+          sys.exit(0 if ok else 1)
+          PY
