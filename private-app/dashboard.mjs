@@ -170,7 +170,20 @@ function booking(o){
   const params=new URLSearchParams({"flyingFrom[]":from,"flyingTo[]":to,depDate:when,adults:"1",children:"0",childAge:"",choiceSearch:"true",searchType:"pricegrid",nearByAirports:"false",currency:"false",isOneWay:"true"});
   return {url:"https://www.tui.co.uk/flight/search?"+params.toString(),label:"TUI · route & date"};
  }
- const sites={FR:"https://www.ryanair.com/gb/en",RK:"https://www.ryanair.com/gb/en",U2:"https://www.easyjet.com/en",EZ:"https://www.easyjet.com/en",EJ:"https://www.easyjet.com/en",EC:"https://www.easyjet.com/en",LS:"https://www.jet2.com/en",W6:"https://www.wizzair.com/en-gb",W9:"https://www.wizzair.com/en-gb",W4:"https://www.wizzair.com/en-gb",A3:"https://en.aegeanair.com/",BA:"https://www.britishairways.com/",LH:"https://www.lufthansa.com/",CY:"https://www.cyprusairways.com/",KL:"https://www.klm.com/",AF:"https://www.airfrance.com/",BY:"https://www.tui.co.uk/flight/",OS:"https://www.austrian.com/",LX:"https://www.swiss.com/",LO:"https://www.lot.com/",GQ:"https://www.skyexpress.gr/en"};
+ if(!o.stops&&(["U2","EZ","EJ","EC"].includes(code)||/easyjet/i.test(o.airline||""))){
+  const slug={NCL:"newcastle",LCA:"cyprus-larnaca",PFO:"cyprus-paphos",LGW:"london-gatwick",LTN:"london-luton",EDI:"edinburgh",MAN:"manchester",BFS:"belfast-intl",BHX:"birmingham",BRS:"bristol",GLA:"glasgow",LPL:"liverpool"};
+  const allowed={LCA:["NCL","LGW","LTN","MAN","BFS","BHX","BRS","GLA","LPL"],PFO:["LGW","LTN","MAN","BRS","EDI","LPL"]};
+  if(slug[from]&&slug[to]&&(allowed[from]?.includes(to)||allowed[to]?.includes(from)))return {url:"https://www.easyjet.com/en/cheap-flights/"+slug[from]+"/"+slug[to],label:"easyJet · route calendar (select date)"};
+ }
+ if(code==="A3"&&/^[A-Z]{3}$/.test(from)&&/^[A-Z]{3}$/.test(to)&&/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(when)){
+  const params=new URLSearchParams({type:"O",dep:from,arr:to,month:when.slice(0,4)+"-"+Number(when.slice(5,7))});
+  return {url:"https://en.aegeanair.com/flight-deals/low-fare-calendar/?"+params.toString(),label:"Aegean · route & month (select date)"};
+ }
+ if(!o.stops&&code==="CY"){
+  if(from==="LCA"&&to==="STN")return {url:"https://www.cyprusairways.com/en/flights-from-larnaka-to-london",label:"Cyprus Airways · route calendar (select date)"};
+  if(from==="STN"&&to==="LCA")return {url:"https://www.cyprusairways.com/en/flights-from-london-to-larnaka",label:"Cyprus Airways · route calendar (select date)"};
+ }
+ const sites={FR:"https://www.ryanair.com/gb/en",RK:"https://www.ryanair.com/gb/en",U2:"https://www.easyjet.com/en",EZ:"https://www.easyjet.com/en",EJ:"https://www.easyjet.com/en",EC:"https://www.easyjet.com/en",LS:"https://www.jet2.com/en",W6:"https://www.wizzair.com/en-gb",W9:"https://www.wizzair.com/en-gb",W4:"https://www.wizzair.com/en-gb",A3:"https://en.aegeanair.com/",BA:"https://www.britishairways.com/",LH:"https://www.lufthansa.com/",CY:"https://book.cyprusairways.com/booking/",KL:"https://www.klm.com/",AF:"https://www.airfrance.com/",BY:"https://www.tui.co.uk/flight/",OS:"https://www.austrian.com/",LX:"https://www.swiss.com/",LO:"https://www.lot.com/",GQ:"https://www.skyexpress.gr/en"};
  return {url:sites[code]||null,label:o.stops?"First airline website (connection)":"Airline website · enter route/date"};
 }
 const aviosPossible=o=>o.segments.length>0&&o.segments.every(s=>["BA","IB","AA","AY","QR","CX","JL","QF","MH","RJ","AT","AS","FJ","WY","EI","VY"].includes((s.number||o.number||"").slice(0,2)));
