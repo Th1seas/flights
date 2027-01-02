@@ -44,6 +44,7 @@ def main():
             wait(lambda: cmd("GET","/status").get("ready"))
             value = cmd("POST","/session",{"capabilities":{"alwaysMatch":{"browserName":"firefox","moz:firefoxOptions":{"args":["-headless"],"prefs":{"signon.rememberSignons":False}}}}})
             session = "/session/" + value["sessionId"]
+            cmd("POST",session+"/window/rect",{"width":1280,"height":900})
             cmd("POST",session+"/url",{"url":ORIGIN})
             def find(selector):
                 return cmd("POST",session+"/element",{"using":"css selector","value":selector})[ELEMENT]
@@ -85,13 +86,13 @@ def main():
               const b=opts?.body?JSON.parse(opts.body):null;calls.push({path,body:b});
               if(path==="/api/usage")return Response.json({used:15,plan_limit:250,remaining:235,manual_remaining:100,tracking_reserve:85});
               if(path==="/api/flights")return Response.json({flights:[]});
-              if(path==="/api/search")return Response.json({options:[{number:"FR123",airline:"Ryanair",depart:"2030-07-01 09:00",arrive:"2030-07-01 13:00",duration:240,stops:0,price:90,segments:[{from:"NCL",to:"PFO",number:"FR123"}]}],rate:1.2,cached:false});
+              if(path==="/api/search"){const inbound=b.leg==="inbound",number=inbound?"FR456":"FR123";return Response.json({options:[{number,airline:"Ryanair",depart:b.departure+" 09:00",arrive:b.departure+" 13:00",duration:240,stops:0,price:90,segments:[{from:inbound?"PFO":"NCL",to:inbound?"NCL":"PFO",number}]}],rate:1.2,cached:false});}
               if(path==="/api/favourites")return Response.json({id:"test"});
               throw Error("Unexpected route");
             };
             (async()=>{try{
               const form=document.querySelector("#searchForm"), check=(x,msg)=>{if(!x)throw Error(msg)};
-              form.elements.origin.value="NCL";form.elements.destination.value="CYPRUS";form.elements.departure.value="01/07/2030";
+              form.elements.origin.value="NCL";form.elements.destination.value="CYPRUS";form.elements.departure.value="01/07/2030";form.elements.return.value="03/07/2030";
               form.elements.flex.checked=true;form.querySelector('button[type=submit]').click();await new Promise(r=>setTimeout(r,80));
               check(!calls.some(c=>c.path==="/api/search"),"Unexpected automatic request");
               const dayButton=document.querySelector("[data-depart='2030-07-01']");check(dayButton,"Nearby-date buttons: "+document.querySelector("#searchError").textContent);dayButton.click();await new Promise(r=>setTimeout(r,150));
@@ -106,6 +107,14 @@ def main():
               const f=calls.find(c=>c.path==="/api/favourites");
               check(f?.body.actual_destination==="PFO"&&f?.body.bag_fee===20.5,"Favourite route and fee");
               check(calls.filter(c=>c.path==="/api/search").length===1,"Favourite spent search");
+              const inboundDay=document.querySelector("[data-depart='2030-07-03']");check(inboundDay,"Inbound date button");inboundDay.click();await new Promise(r=>setTimeout(r,150));
+              const outbound=document.querySelector("#results [data-leg='outbound']"),inbound=document.querySelector("#results [data-leg='inbound']");
+              check(outbound?.innerText.includes("NCL → PFO")&&inbound?.innerText.includes("PFO → NCL"),"Separate leg results");
+              check(inbound.getBoundingClientRect().left>outbound.getBoundingClientRect().left,"Desktop columns");
+              check(calls.filter(c=>c.path==="/api/search").length===2,"Two leg searches");
+              form.reset();restoreSearch();check(form.elements.origin.value==="NCL"&&form.elements.destination.value==="CYPRUS"&&form.elements.departure.value==="01/07/2030"&&form.elements.return.value==="03/07/2030"&&form.elements.flex.checked,"Saved search restoration");
+              check(calls.filter(c=>c.path==="/api/search").length===2,"Restoring search must not use credits");
+              localStorage.removeItem("flightwatch.lastSearch.v1");
               done("PASS");
             }catch(e){done("FAIL: "+e.message)}finally{window.fetch=orig}})();
             """
@@ -113,7 +122,7 @@ def main():
             if result!="PASS":
                 print("Mocked interface test: "+str(result))
                 raise RuntimeError("Mocked interface verification failed.")
-            print("Firefox grouped search, date controls, baggage total and favourite verified without fare credits.")
+            print("Firefox grouped search, side-by-side legs, remembered search, baggage total and favourite verified without fare credits.")
 
             button = find("form[action='/logout'] button")
             cmd("POST",session+"/element/"+button+"/click",{})

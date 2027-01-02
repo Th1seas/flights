@@ -220,6 +220,7 @@ test("booking links go directly to airline domains, with no third-party redirect
  vm.runInNewContext(HTML.match(/<script>([\s\S]*?)<\/script>/)[1],context);
  const flight={number:"FR123",depart:"2030-07-01 09:00",segments:[{from:"NCL",to:"PFO"}],stops:0};const fn=vm.runInNewContext("booking",context);
  const ryanair=new URL(fn(flight).url);assert.equal(ryanair.hostname,"www.ryanair.com");assert.equal(ryanair.searchParams.get("dateOut"),"2030-07-01");assert.equal(ryanair.searchParams.get("destinationIata"),"PFO");
+ const ba=new URL(fn({...flight,number:"BA123",stops:1,segments:[{from:"NCL",to:"LHR"},{from:"LHR",to:"LCA"}]}).url);assert.equal(ba.hostname,"www.britishairways.com");assert.equal(ba.pathname,"/travel/book/public/en_gb/flightList");assert.equal(ba.searchParams.get("onds"),"NCL-LCA_2030-07-01");assert.equal(ba.searchParams.get("ad"),"1");
  const wizz=new URL(fn({...flight,number:"W6123"}).url);assert.equal(wizz.hostname,"www.wizzair.com");assert.match(wizz.pathname,/NCL\/PFO\/2030-07-01/);
  assert.equal(new URL(fn({...flight,number:"LS123"}).url).hostname,"www.jet2.com");assert.equal(fn({...flight,number:"XX123"}).url,null);
 });
