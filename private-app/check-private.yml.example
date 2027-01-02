@@ -1,0 +1,23 @@
+# Replaces the legacy public scheduler only after the private release is verified.
+name: Check private flights
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 6 * * *"
+permissions:
+  contents: read
+concurrency:
+  group: flightwatch-daily
+  cancel-in-progress: false
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Refresh favourites through private service
+        env:
+          SERPAPI_KEY: ${{ secrets.SERPAPI_KEY }}
+        run: python3 private-app/daily_worker.py

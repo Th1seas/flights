@@ -1,13 +1,10 @@
-name: Check prices
+# Replaces the legacy public scheduler only after the private release is verified.
+name: Check private flights
 on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths:
-      - ".github/workflows/check.yml"
-      - "fetch.py"
-      - "index.html"
-      - "tests/**"
+    paths: [".github/workflows/check.yml", "private-app/daily_worker.py"]
   schedule:
     - cron: "17 6 * * *"
 permissions:
@@ -18,49 +15,17 @@ concurrency:
 jobs:
   check:
     runs-on: ubuntu-latest
-    permissions:
-      contents: write
-      pages: read
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v6
-      - name: Run offline tests
-        run: python3 -m unittest discover -s tests
-      - name: Fetch prices
-        run: python3 fetch.py
+        with:
+          persist-credentials: false
+      - name: Refresh favourites through private service
         env:
           SERPAPI_KEY: ${{ secrets.SERPAPI_KEY }}
-      - name: Save history
         run: |
-          git config user.name bot
-          git config user.email bot@users.noreply.github.com
-          git add data.json
-          if ! git diff --cached --quiet; then
-            git commit -m "prices"
-            git push
+          if [ "${{ github.event_name }}" = "push" ]; then
+            python3 private-app/daily_worker.py --verify-only
+          else
+            python3 private-app/daily_worker.py
           fi
-      - name: Flag incomplete checks
-        run: |
-          if [ -s check-status.txt ]; then
-            echo "::warning::Some prices could not be refreshed. See check status."
-          fi
-      - name: Summarise price changes
-        run: if [ -s alerts.txt ]; then echo "A new low was observed; review FlightWatch."; fi
-      - name: Configure Pages
-        uses: actions/configure-pages@v5
-      - run: mkdir site && cp index.html data.json site/
-      - uses: actions/upload-pages-artifact@v4
-        with:
-          path: site
-  deploy:
-    needs: check
-    runs-on: ubuntu-latest
-    permissions:
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - name: Deploy dashboard
-        id: deployment
-        uses: actions/deploy-pages@v4

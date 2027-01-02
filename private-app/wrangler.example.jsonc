@@ -1,0 +1,24 @@
+{
+  "name": "flightwatch-private",
+  "main": "worker.mjs",
+  "compatibility_date": "2027-01-02",
+  "workers_dev": true,
+  "preview_urls": false,
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "flightwatch-private",
+      "database_id": "REPLACE_WITH_D1_DATABASE_ID"
+    }
+  ],
+  "ratelimits": [
+    {
+      "name": "LOGIN_LIMITER",
+      "namespace_id": "714293181",
+      "simple": {
+        "limit": 5,
+        "period": 60
+      }
+    }
+  ]
+}
