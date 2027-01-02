@@ -21,7 +21,9 @@ export function route(input){
 const flightNo=s=>String(s||"").toUpperCase().replace(/\s/g,"");
 const safeText=(s,max=100)=>String(s||"").slice(0,max);
 const validPrice=p=>Number.isFinite(p)&&p>0&&p<10000;
-const sanitizeOption=o=>o.price!=null&&!validPrice(o.price)?{...o,price:null,price_issue:"Unreliable provider quote"}:o;
+// TUI's old booking platform has surfaced near-£10,000 placeholders for summer 2027 UK departures.
+const tuiMigrationQuote=o=>o.price>=9000&&String(o.depart||"").slice(0,10)>="2027-05-01"&&o.stops===0&&(/^(BY|TOM)[0-9]/i.test(o.number||"")||/^TUI(?: Airways)?$/i.test(o.airline||""));
+const sanitizeOption=o=>tuiMigrationQuote(o)?{...o,price:null,price_issue:"TUI booking migration: unreliable provider quote"}:o.price!=null&&!validPrice(o.price)?{...o,price:null,price_issue:"Unreliable provider quote"}:o;
 const effectivePrice=o=>validPrice(o.price)?o.price:Infinity;
 export function parseOptions(result,r){
   const found=new Map();
