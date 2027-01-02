@@ -62,6 +62,19 @@ def main():
             labels=cmd("POST",session+"/execute/sync",{"script":"return [...document.querySelectorAll('#searchForm .calendar:not([hidden]) .cal-grid small')].map(e=>e.textContent)","args":[]})
             if labels != ["Mon","Tue","Wed","Thu","Fri","Sat","Sun"]:
                 raise RuntimeError("Calendar week ordering is incorrect.")
+            # The month arrow replaces DOM nodes; the calendar must stay open in both directions.
+            before=cmd("POST",session+"/execute/sync",{"script":"return document.querySelector('#searchForm .calendar:not([hidden]) .cal-title strong').textContent","args":[]})
+            right=find("#searchForm .calendar:not([hidden]) [data-move='1']")
+            cmd("POST",session+"/element/"+right+"/click",{})
+            after=cmd("POST",session+"/execute/sync",{"script":"return document.querySelector('#searchForm .calendar:not([hidden]) .cal-title strong')?.textContent","args":[]})
+            if not after or before==after:
+                raise RuntimeError("Next month closed or did not advance.")
+            left=find("#searchForm .calendar:not([hidden]) [data-move='-1']")
+            cmd("POST",session+"/element/"+left+"/click",{})
+            back=cmd("POST",session+"/execute/sync",{"script":"return document.querySelector('#searchForm .calendar:not([hidden]) .cal-title strong')?.textContent","args":[]})
+            if back!=before:
+                raise RuntimeError("Previous month closed or did not restore month.")
+            print("Both calendar navigation arrows work without closing the picker.")
             if not find("#usage"):
                 raise RuntimeError("Usage meter missing.")
             print("Firefox native login, Monday-first calendar and finder verified.")

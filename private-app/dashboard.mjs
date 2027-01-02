@@ -57,8 +57,8 @@ function dateControls(){
    cal.innerHTML="<span class='cal-title'><button type='button' data-move='-1' aria-label='Previous month'>‹</button><strong>"+month.toLocaleDateString("en-GB",{month:"long",year:"numeric",timeZone:"UTC"})+"</strong><button type='button' data-move='1' aria-label='Next month'>›</button></span><span class='cal-grid'>"+grid+"</span>";
   };
   toggle.onclick=()=>{if(input.disabled)return;cal.hidden=!cal.hidden;if(!cal.hidden){const selected=toISO(input.value);const now=selected?new Date(selected):new Date();month=new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),1));render()}};
-  cal.onclick=e=>{if(e.target.dataset.move){month=new Date(Date.UTC(month.getUTCFullYear(),month.getUTCMonth()+Number(e.target.dataset.move),1));render()}else if(e.target.dataset.day){input.value=displayDate(e.target.dataset.day);cal.hidden=true;input.focus()}};
-  document.addEventListener("click",e=>{if(!wrap.contains(e.target))cal.hidden=true});
+  cal.onclick=e=>{e.preventDefault();e.stopPropagation();if(e.target.dataset.move){month=new Date(Date.UTC(month.getUTCFullYear(),month.getUTCMonth()+Number(e.target.dataset.move),1));render()}else if(e.target.dataset.day){input.value=displayDate(e.target.dataset.day);cal.hidden=true;input.focus()}};
+  document.addEventListener("click",e=>{if(!e.composedPath().includes(wrap))cal.hidden=true});
   wrap.addEventListener("keydown",e=>{if(e.key==="Escape")cal.hidden=true});
  }
 }
