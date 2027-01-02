@@ -149,7 +149,7 @@ function booking(o){
  return {url:sites[code]||null,label:o.stops?"First airline website (connection)":"Airline website · enter route/date"};
 }
 function airlineActions(o){
- const link=booking(o),details=[o.airline||"",o.number,o.segments[0].from+" → "+o.segments.at(-1).to,displayDate(o.depart),clock(o.depart)].filter(Boolean).join(" · ");
+ const link=booking(o),details=[o.airline||"",o.number,o.segments[0].from+" → "+o.segments.at(-1).to,displayDate(o.depart),String(o.depart||"").length>10?clock(o.depart):""].filter(Boolean).join(" · ");
  return (link.url?"<a class='airline-link' href='"+esc(link.url)+"' target='_blank' rel='noopener noreferrer'>"+esc(link.label)+"</a>":"<small>Direct airline link unavailable</small>")+"<button type='button' data-copy='"+esc(details)+"'>Copy flight details</button>";
 }
 function watchOption(f){
