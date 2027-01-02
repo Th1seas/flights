@@ -1,5 +1,4 @@
-# Install as .github/workflows/check.yml ONLY after private dashboard and D1 are validated.
-# Replaces the public Pages scheduler; never activate both schedules.
+# Replaces the legacy public scheduler only after the private release is verified.
 name: Check private flights
 on:
   workflow_dispatch:
@@ -13,17 +12,12 @@ concurrency:
 jobs:
   check:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v6
-      - uses: actions/setup-node@v6
         with:
-          node-version: '24'
-      - run: python3 -m unittest discover -s tests
-      - run: python3 -m unittest discover -s private-app
-      - run: node --test private-app/worker.test.mjs
-      - name: Fetch watched flights
-        run: python3 private-app/refresh.py
+          persist-credentials: false
+      - name: Refresh favourites through private service
         env:
           SERPAPI_KEY: ${{ secrets.SERPAPI_KEY }}
-          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
-          CF_D1_TOKEN: ${{ secrets.CF_D1_TOKEN }}
+        run: python3 private-app/daily_worker.py

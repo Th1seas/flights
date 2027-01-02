@@ -26,3 +26,22 @@ CREATE TABLE IF NOT EXISTS search_claims (
   day TEXT NOT NULL,
   PRIMARY KEY(search_key,day)
 );
+
+CREATE TABLE IF NOT EXISTS search_cache (
+ search_key TEXT NOT NULL, day TEXT NOT NULL, checked_at TEXT NOT NULL, status TEXT NOT NULL,
+ results TEXT NOT NULL, rate REAL, rate_at TEXT, PRIMARY KEY(search_key,day)
+);
+CREATE TABLE IF NOT EXISTS fx_rates (
+ day TEXT PRIMARY KEY, rate REAL, checked_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS search_mutex (
+ id INTEGER PRIMARY KEY, owner TEXT NOT NULL, expires INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS flight_metadata (
+ flight_id TEXT PRIMARY KEY REFERENCES flights(id), airline TEXT, depart TEXT, arrive TEXT,
+ duration INTEGER, stops INTEGER, segments TEXT
+);
+CREATE TABLE IF NOT EXISTS observation_fx (
+ flight_id TEXT NOT NULL REFERENCES flights(id), day TEXT NOT NULL,
+ rate REAL NOT NULL, rate_at TEXT, PRIMARY KEY(flight_id,day)
+);

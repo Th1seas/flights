@@ -1,0 +1,49 @@
+"""Trigger one protected daily group at a time; no D1 API token needed."""
+import hashlib
+import hmac
+import json
+import os
+import sys
+import time
+import urllib.error
+import urllib.request
+
+URL = "https://flightwatch-private.flightwatch-5a7da9a2.workers.dev/api/internal/daily"
+SECRET = os.environ.get("SERPAPI_KEY", "")
+def call(verify=False):
+    if not SECRET:
+        raise RuntimeError("SERPAPI_KEY is missing.")
+    signature = hmac.new(SECRET.encode(), b"flightwatch-daily-service-v1", hashlib.sha256).hexdigest()
+    request = urllib.request.Request(URL, data=json.dumps({"verify":verify}).encode(), method="POST",
+        headers={"Authorization":"Bearer "+signature,"Content-Type":"application/json","User-Agent":"FlightWatch daily job"})
+    for attempt in range(4):
+        try:
+            with urllib.request.urlopen(request, timeout=110) as response:
+                return json.load(response)
+        except urllib.error.HTTPError as ex:
+            if ex.code == 409 and attempt < 3:
+                time.sleep(8)
+                continue
+            raise RuntimeError("Private daily job returned HTTP "+str(ex.code)) from None
+        except (OSError,ValueError):
+            raise RuntimeError("Private daily job connection failed.") from None
+    raise RuntimeError("Private daily job is busy.")
+
+if __name__ == "__main__":
+    try:
+        if "--verify-only" in sys.argv:
+            if call(True).get("ready") is not True:
+                raise RuntimeError("Private daily service not ready.")
+            print("Private daily service authorization verified; no search requested.")
+        else:
+            checked=searches=issues=0
+            for _ in range(7):
+                result=call()
+                checked+=int(result.get("checked",0))
+                searches+=int(result.get("searches",0))
+                issues+=bool(result.get("issue"))
+                if result.get("done"):break
+            print(json.dumps({"flights_checked":checked,"searches":searches,"groups_with_issues":issues}))
+            if issues:print("::warning::Some watched flights could not be refreshed.")
+    except RuntimeError as err:
+        sys.exit(str(err))

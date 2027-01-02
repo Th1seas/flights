@@ -51,8 +51,11 @@ def main():
             cmd("POST",session+"/element/"+field+"/value",{"text":PASSWORD})
             button = find("form[action='/login'] button")
             cmd("POST",session+"/element/"+button+"/click",{})
-            wait(lambda: find("#toggle"))
-            print("Firefox native login form verified.")
+            wait(lambda: find("#findTab"))
+            wait(lambda: find("#searchForm"))
+            if not find("#airports"):
+                raise RuntimeError("Airport options missing.")
+            print("Firefox native login and find-flights interface verified.")
             button = find("form[action='/logout'] button")
             cmd("POST",session+"/element/"+button+"/click",{})
             wait(lambda: find("input[name=password]"))

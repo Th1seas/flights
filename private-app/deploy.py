@@ -3,6 +3,9 @@
 Invoked only by the explicit deployment workflow. Never prints secrets, database
 identifiers, API response bodies, personal trips, or session cookies.
 """
+import datetime as dt
+import hashlib
+import hmac
 import json
 import os
 import pathlib
@@ -20,6 +23,7 @@ BASE = "https://api.cloudflare.com/client/v4"
 TOKEN = os.environ.get("CF_DEPLOY_TOKEN", "")
 ACCOUNT = os.environ.get("CF_ACCOUNT_ID", "")
 PASSWORD = os.environ.get("FLIGHTWATCH_PASSWORD", "")
+SERPAPI = os.environ.get("SERPAPI_KEY", "")
 
 
 class ApiFailure(Exception):
@@ -73,10 +77,10 @@ def http(url, method="GET", data=None, headers=None):
         headers={"User-Agent": "FlightWatch deployment smoke test", **(headers or {})})
     opener = urllib.request.build_opener(NoRedirect())
     try:
-        with opener.open(req, timeout=20) as res:
-            return res.status, res.headers, res.read(100000)
+        with opener.open(req, timeout=110) as res:
+            return res.status, res.headers, res.read(500000)
     except urllib.error.HTTPError as ex:
-        return ex.code, ex.headers, ex.read(100000)
+        return ex.code, ex.headers, ex.read(500000)
     except (urllib.error.URLError, TimeoutError, OSError):
         return 0, {}, b""
 
@@ -91,6 +95,8 @@ def main():
         sys.exit("Cloudflare setup secrets are missing or invalid.")
     if not 24 <= len(PASSWORD) <= 512:
         sys.exit("FLIGHTWATCH_PASSWORD is missing or shorter than 24 characters.")
+    if not SERPAPI:
+        sys.exit("SERPAPI_KEY is missing; discovery cannot be deployed.")
     # Only create a workers.dev subdomain if this account does not already have one.
     try:
         subdomain = api("GET", "/workers/subdomain")["subdomain"]
@@ -132,10 +138,11 @@ def main():
         "bindings": [
             {"type": "d1", "name": "DB", "id": database_id},
             {"type": "secret_text", "name": "FLIGHTWATCH_PASSWORD", "text": PASSWORD},
+            {"type": "secret_text", "name": "SERPAPI_KEY", "text": SERPAPI},
             {"type": "ratelimit", "name": "LOGIN_LIMITER", "namespace_id": "714293181", "simple": {"limit": 5, "period": 60}},
         ],
     }
-    data, content_type = multipart(metadata, ["worker.mjs", "auth.mjs", "dashboard.mjs"])
+    data, content_type = multipart(metadata, ["worker.mjs", "auth.mjs", "dashboard.mjs", "search.mjs"])
     api("PUT", "/workers/scripts/" + NAME, data=data, content_type=content_type)
     api("POST", "/workers/scripts/" + NAME + "/subdomain", {"enabled": True, "previews_enabled": False})
     print("Worker deployed with private login and disabled previews.")
@@ -168,6 +175,25 @@ def smoke(subdomain):
     if status != 200 or "flights" not in json.loads(body):
         sys.exit("Authenticated D1 read failed.")
     print("Live login and protected database read verified.")
+    # Verify the least-privilege scheduler interface with no fare requests.
+    service = hmac.new(SERPAPI.encode(), b"flightwatch-daily-service-v1", hashlib.sha256).hexdigest()
+    status, _, reply = http(origin+"/api/internal/daily","POST",b'{"verify":true}',{"Authorization":"Bearer "+service,"Content-Type":"application/json"})
+    if status != 200 or not json.loads(reply).get("ready"):
+        sys.exit("Daily service verification failed.")
+    print("Daily service verified without consuming any search.")
+    # One real discovery query (subsequent repeats use our daily cache).
+    sample = {"origin":"LHR","destination":"LCA","departure":(dt.datetime.now(dt.timezone.utc).date()+dt.timedelta(days=60)).isoformat()}
+    status, _, reply = http(origin+"/api/search","POST",json.dumps(sample).encode(),{"Cookie":cookie,"Origin":origin,"Content-Type":"application/json"})
+    if status == 429:
+        print("Discovery smoke skipped: free search allowance reserved for daily tracking.")
+    elif status != 200:
+        sys.exit("Live discovery smoke returned HTTP "+str(status))
+    else:
+        response=json.loads(reply)
+        if not isinstance(response.get("options"),list):
+            sys.exit("Discovery result format could not be verified.")
+        print("Live flight finder returned "+str(len(response["options"]))+" options.")
+        print("Revolut rate "+("verified" if response.get("rate") else "unavailable from source")+".")
     print("Dashboard ready.")
 
 
